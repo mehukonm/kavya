@@ -24,7 +24,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 W, H = 1280, 720
 BLUR_RADIUS = 40
 YELLOW = (255, 238, 0, 255)
-BY_TEXT = "By : @PurviBots"  # niche right me dikhne wala credit (yahin se badlo)
+BY_TEXT = "By : @kirti_bots"  # niche right me dikhne wala credit (yahin se badlo)
 
 _ASSETS = os.path.join(os.path.dirname(__file__), "..", "assets")
 
