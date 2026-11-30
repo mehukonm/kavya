@@ -1,5 +1,6 @@
 # ===========================================================
-# 🖼 NOW PLAYING THUMBNAIL — orange pill card
+# 🖼 NOW PLAYING THUMBNAIL — random colour theme card
+#    (har baar accent + background colour badalta hai, font same)
 #
 # Design: blurred dark background, left me "NOW PLAYING" orange pill,
 # 2-line title, channel, views | duration, orange progress bar,
@@ -26,6 +27,37 @@ from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont
 
 W, H = 1280, 720
 ORANGE = (255, 138, 0)
+
+# 🎨 Har baar random theme: (accent colour, background tint)
+THEMES = [
+    ((255, 138, 0),   (60, 30, 5)),     # orange
+    ((255, 45, 85),   (60, 8, 25)),     # pink-red
+    ((0, 200, 255),   (5, 35, 60)),     # cyan
+    ((140, 82, 255),  (30, 15, 60)),    # purple
+    ((0, 230, 118),   (5, 50, 25)),     # green
+    ((255, 214, 0),   (55, 45, 5)),     # yellow
+    ((255, 64, 129),  (55, 10, 40)),    # magenta
+    ((41, 121, 255),  (8, 22, 65)),     # blue
+    ((255, 87, 34),   (60, 18, 8)),     # deep orange
+    ((29, 233, 182),  (5, 48, 45)),     # teal
+    ((224, 64, 251),  (45, 10, 55)),    # violet
+    ((255, 255, 255), (25, 25, 30)),    # white / dark
+]
+TINT_STRENGTH = 0.45   # background par colour kitna chadhe (0-1)
+_last_theme = [None]
+
+
+def _pick_theme():
+    choices = [t for t in THEMES if t != _last_theme[0]] or THEMES
+    t = random.choice(choices)
+    _last_theme[0] = t
+    return t
+
+
+def _text_on(color):
+    """Accent ke upar dark ya light text — jo padhne me saaf ho."""
+    r, g, b = color[:3]
+    return (25, 15, 0) if (0.299 * r + 0.587 * g + 0.114 * b) > 150 else (255, 255, 255)
 BOT_USERNAME = "@kirtiprobot"   # "Player : ..." line (bot ka username)
 CREDIT_TEXT = "By : @kirtibots"    # neeche right wala yellow text
 BLUR_RADIUS = 35
@@ -131,30 +163,32 @@ def _fmt(sec):
     return f"{int(sec) // 60}:{int(sec) % 60:02d}"
 
 
-def compose_thumb(cover, title, artist, views, duration, path):
+def compose_thumb(cover, title, artist, views, duration, path, theme=None):
+    ACCENT, TINT = theme or _pick_theme()
     cover = cover.convert("RGB")
     bg = _cover_crop(cover, W, H).filter(ImageFilter.GaussianBlur(BLUR_RADIUS))
     bg = ImageEnhance.Brightness(bg).enhance(0.40)
+    bg = Image.blend(bg, Image.new("RGB", (W, H), TINT), TINT_STRENGTH)
     canvas = bg.convert("RGBA")
 
     # ---- right: orange glow frame + song image ----
     fx1, fy1, fx2, fy2 = 641, 107, 1229, 594
     glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     ImageDraw.Draw(glow).rounded_rectangle(
-        (fx1, fy1, fx2, fy2), 34, outline=ORANGE + (255,), width=12
+        (fx1, fy1, fx2, fy2), 34, outline=ACCENT + (255,), width=12
     )
     canvas.alpha_composite(glow.filter(ImageFilter.GaussianBlur(14)))
     d = ImageDraw.Draw(canvas)
-    d.rounded_rectangle((fx1, fy1, fx2, fy2), 34, outline=ORANGE, width=8)
+    d.rounded_rectangle((fx1, fy1, fx2, fy2), 34, outline=ACCENT, width=8)
     ix1, iy1, ix2, iy2 = 660, 125, 1210, 575
     art = _rounded(_cover_crop(cover, ix2 - ix1, iy2 - iy1), 22)
     canvas.alpha_composite(art, (ix1, iy1))
     d = ImageDraw.Draw(canvas)
 
     # ---- NOW PLAYING pill ----
-    d.rounded_rectangle((80, 116, 327, 154), 19, fill=ORANGE)
+    d.rounded_rectangle((80, 116, 327, 154), 19, fill=ACCENT)
     d.text((203, 135), "NOW PLAYING", font=_load(_UI_FONTS, 26),
-           fill=(35, 20, 0), anchor="mm")
+           fill=_text_on(ACCENT), anchor="mm")
 
     # ---- title (2 lines) ----
     f_title = _load(_TITLE_FONTS, 58)
@@ -164,7 +198,7 @@ def compose_thumb(cover, title, artist, views, duration, path):
         d.text((80, 250), l2, font=f_title, fill="white")
 
     # ---- orange small line ----
-    d.rectangle((80, 336, 181, 341), fill=ORANGE)
+    d.rectangle((80, 336, 181, 341), fill=ACCENT)
 
     # ---- channel + views | duration ----
     f_ch = _load(_UI_FONTS, 38)
@@ -180,7 +214,7 @@ def compose_thumb(cover, title, artist, views, duration, path):
     bx1, bx2, by = 80, 510, 490
     cx = bx1 + int((bx2 - bx1) * pos / total)
     d.rounded_rectangle((bx1, by - 3, bx2, by + 3), 3, fill=(95, 95, 110))
-    d.rounded_rectangle((bx1, by - 3, cx, by + 3), 3, fill=ORANGE)
+    d.rounded_rectangle((bx1, by - 3, cx, by + 3), 3, fill=ACCENT)
     d.ellipse((cx - 13, by - 13, cx + 13, by + 13), fill="white")
     f_t = _load(_UI_FONTS, 20)
     d.text((bx1, 515), _fmt(pos), font=f_t, fill=(225, 225, 225))
