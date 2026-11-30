@@ -18,6 +18,7 @@ from pyrogram.types import (
     ChatJoinRequest,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
+    InputMediaPhoto,
     Message,
 )
 from py_yt import VideosSearch
@@ -65,7 +66,23 @@ shivi_PIC = [
 # 🔥 5104841245755180586 | 🎉 5046509860389126442 | 👎 5104858069142078462
 START_EFFECT_ID = 5107584321108051014
 
-REACTIONS = ["👍", "🔥", "❤️", "🥰", "🎉", "😍", "🤩"]
+
+async def send_all_photos(chat_id):
+    """shivi_PIC ki saari photos ek album me bhejta hai (Telegram limit: max 10)."""
+    pics = list(dict.fromkeys(shivi_PIC))[:10]  # duplicate links hata ke
+    if not pics:
+        return
+    try:
+        if len(pics) == 1:
+            await app.send_photo(chat_id, pics[0])
+        else:
+            await app.send_media_group(
+                chat_id,
+                [InputMediaPhoto(url) for url in pics],
+            )
+    except Exception as e:
+        print(f"[start] album failed ({type(e).__name__}: {e})")
+
 
 try:
     from pyrogram.types import LinkPreviewOptions
@@ -103,21 +120,6 @@ async def edit_start_msg(cq, text: str, markup, photo: str = None):
         await cq.edit_message_text(text=text, reply_markup=markup)
 
 
-async def react_on(msg):
-    """Bot ke apne start message par reaction lagao."""
-    emoji = random.choice(REACTIONS)
-    try:
-        # big=True -> poori screen par reaction ka animation (burst) chalta hai
-        await msg.react(emoji, big=True)
-    except TypeError:
-        try:
-            await msg.react(emoji)
-        except Exception:
-            pass
-    except Exception:
-        pass
-
-
 @app.on_message(filters.command(["start"]) & filters.private & ~BANNED_USERS)
 @LanguageStart
 async def start_pm(client, message: Message, _):
@@ -152,13 +154,13 @@ async def start_pm(client, message: Message, _):
                     chat_id=config.LOGGER_ID,
                     text=(
                         f"✦ {message.from_user.mention} "
-                        f"ᴊᴜsᴛ sᴛᴀʀᴛᴇᴅ ᴛʜᴇ ʙᴏᴛ ᴛᴏ ᴄʜᴇᴄᴋ "
+                        f"ᴊᴜsᴛ sᴛᴧʀᴛєᴅ ᴛʜє ʙᴏᴛ ᴛᴏ ᴄʜєᴄᴋ "
                         f"<b>𝐒꯭ᴜ꯭ᴅ꯭ᴏ꯭ʟ꯭ɪ꯭s꯭ᴛ</b>.\n\n"
 
-                        f"<b>✦ 𝐔꯭s꯭ᴇ꯭ʀ ꯭༭꯭ 𝐈꯭𝐃 ➠</b> "
+                        f"<b>✦ 𝐔꯭s꯭є꯭ʀ ꯭༭꯭ 𝐈꯭𝐃 ➠</b> "
                         f"<code>{message.from_user.id}</code>\n"
 
-                        f"<b>✦ 𝐔꯭s꯭ᴇ꯭ʀ꯭ɴ꯭ᴀ꯭ᴍ꯭ᴇ ➠</b> "
+                        f"<b>✦ 𝐔꯭s꯭є꯭ʀ꯭η꯭ᴧ꯭ϻ꯭є ➠</b> "
                         f"@{message.from_user.username}"
                     ),
                 )
@@ -224,18 +226,20 @@ async def start_pm(client, message: Message, _):
                     chat_id=config.LOGGER_ID,
                     text=(
                         f"✦ {message.from_user.mention} "
-                        f"ᴊᴜsᴛ sᴛᴀʀᴛᴇᴅ ᴛʜᴇ ʙᴏᴛ ᴛᴏ ᴄʜᴇᴄᴋ "
-                        f"<b>𝐓꯭ʀ꯭ᴀ꯭ᴄ꯭ᴋ ꯭༭꯭ 𝐈꯭ɴ꯭ғ꯭ᴏ꯭ʀ꯭ᴍ꯭ᴀ꯭ᴛ꯭ɪ꯭ᴏ꯭ɴ</b>.\n\n"
+                        f"ᴊᴜsᴛ sᴛᴧʀᴛєᴅ ᴛʜє ʙᴏᴛ ᴛᴏ ᴄʜєᴄᴋ "
+                        f"<b>𝐓꯭ʀ꯭ᴧ꯭ᴄ꯭ᴋ ꯭༭꯭ 𝐈꯭η꯭ғ꯭ᴏ꯭ʀ꯭ϻ꯭ᴧ꯭ᴛ꯭ɪ꯭ᴏ꯭η</b>.\n\n"
 
-                        f"✦ <b>𝐔꯭s꯭ᴇ꯭ʀ ꯭༭꯭ 𝐈꯭𝐃 ➠</b> "
+                        f"✦ <b>𝐔꯭s꯭є꯭ʀ ꯭༭꯭ 𝐈꯭𝐃 ➠</b> "
                         f"<code>{message.from_user.id}</code>\n"
 
-                        f"✦ <b>𝐔꯭s꯭ᴇ꯭ʀ꯭ɴ꯭ᴀ꯭ᴍ꯭ᴇ ➠</b> "
+                        f"✦ <b>𝐔꯭s꯭є꯭ʀ꯭η꯭ᴧ꯭ϻ꯭є ➠</b> "
                         f"@{message.from_user.username}"
                     ),
                 )
 
     else:
+        await send_all_photos(message.chat.id)
+
         out = private_panel(_)
 
         msg_args = start_msg_kwargs(
@@ -251,20 +255,19 @@ async def start_pm(client, message: Message, _):
             await message.reply_text(**msg_args, effect_id=START_EFFECT_ID)
         except Exception as e:
             print(f"[start] effect failed ({type(e).__name__}: {e}), normal bhej raha hu")
-            sent = await message.reply_text(**msg_args)
-            await react_on(sent)
+            await message.reply_text(**msg_args)
 
         if await is_on_off(2):
             return await app.send_message(
                 chat_id=config.LOGGER_ID,
                 text=(
                     f"{message.from_user.mention} "
-                    f"ᴊᴜsᴛ sᴛᴀʀᴛᴇᴅ ᴛʜᴇ ʙᴏᴛ.\n\n"
+                    f"ᴊᴜsᴛ sᴛᴧʀᴛєᴅ ᴛʜє ʙᴏᴛ.\n\n"
 
-                    f"<b>ᴜsᴇʀ ɪᴅ :</b> "
+                    f"<b>ᴜsєʀ ɪᴅ :</b> "
                     f"<code>{message.from_user.id}</code>\n"
 
-                    f"<b>ᴜsᴇʀɴᴀᴍᴇ :</b> "
+                    f"<b>ᴜsєʀηᴧϻє :</b> "
                     f"@{message.from_user.username}"
                 ),
             )
@@ -275,11 +278,11 @@ async def start_pm(client, message: Message, _):
 # ======================================================
 
 SUPPORT_INFO_TEXT = (
-    "✨ <b><a href='{chat}'>{bot}</a> sᴜᴘᴘᴏʀᴛ ɪɴғᴏʀᴍᴀᴛɪᴏɴ</b>\n\n"
-    "❏ ɪғ ʏᴏᴜ ʜᴀᴠᴇ ᴀɴʏ ɪssᴜᴇs, ʙᴜɢs ᴏʀ ɴᴇᴇᴅ ʜᴇʟᴘ ᴜsɪɴɢ ᴛʜᴇ ʙᴏᴛ, "
-    "ᴊᴏɪɴ ᴏᴜʀ sᴜᴘᴘᴏʀᴛ ᴄʜᴀᴛ.\n\n"
-    "📢 ᴊᴏɪɴ ᴏᴜʀ ᴏғғɪᴄɪᴀʟ ᴄʜᴀɴɴᴇʟ ᴛᴏ ɢᴇᴛ ʟᴀᴛᴇsᴛ ᴜᴘᴅᴀᴛᴇs ᴀɴᴅ ɴᴇᴡs.\n\n"
-    "❖ ᴄʟɪᴄᴋ ᴛʜᴇ ʙᴜᴛᴛᴏɴs ʙᴇʟᴏᴡ ᴛᴏ ᴊᴏɪɴ sᴜᴘᴘᴏʀᴛ ᴄʜᴀᴛ ᴀɴᴅ ᴄʜᴀɴɴᴇʟ"
+    "✨ <b><a href='{chat}'>{bot}</a> sᴜᴘᴘᴏʀᴛ ɪηғᴏʀϻᴧᴛɪᴏη</b>\n\n"
+    "❏ ɪғ ʏᴏᴜ ʜᴧᴠє ᴧηʏ ɪssᴜєs, ʙᴜɢs ᴏʀ ηєєᴅ ʜєʟᴘ ᴜsɪηɢ ᴛʜє ʙᴏᴛ, "
+    "ᴊᴏɪη ᴏᴜʀ sᴜᴘᴘᴏʀᴛ ᴄʜᴧᴛ.\n\n"
+    "📢 ᴊᴏɪη ᴏᴜʀ ᴏғғɪᴄɪᴧʟ ᴄʜᴧηηєʟ ᴛᴏ ɢєᴛ ʟᴧᴛєsᴛ ᴜᴘᴅᴧᴛєs ᴧηᴅ ηєᴡs.\n\n"
+    "❖ ᴄʟɪᴄᴋ ᴛʜє ʙᴜᴛᴛᴏηs ʙєʟᴏᴡ ᴛᴏ ᴊᴏɪη sᴜᴘᴘᴏʀᴛ ᴄʜᴧᴛ ᴧηᴅ ᴄʜᴧηηєʟ"
 )
 
 
@@ -338,17 +341,17 @@ async def join_request_welcome(
             or user.id
         )
 
-        group_title = request.chat.title or "this group"
+        group_title = request.chat.title or "ᴛʜɪs ɢʀᴏᴜᴘ"
 
         caption = (
-    f"<b>❏ ˹ᴡᴇʟᴄᴏᴍᴇ, {user.mention} 🇮🇳˼</b>\n\n"
-    f"˹ʏᴏᴜʀ ʀᴇǫᴜᴇsᴛ ᴛᴏ ᴊᴏɪɴ "
-    f"<b>{group_title}</b> ʜᴀs ʙᴇᴇɴ ʀᴇᴄᴇɪᴠᴇᴅ˼ ✅\n\n"
-    f"˹ᴇηᴊσʏ ᴜηʟɪмɪᴛ𝛆ᴅ мᴜsɪᴄ ᴧηᴅ ᴠɪʙ𝛆s˼ 🎧\n\n"
-    f"❏ ʜɪɢʜ ǫᴜᴀʟɪᴛʏ мᴜsɪᴄ 🎶\n"
-    f"❏ ғᴀsᴛ & sмᴏᴏᴛʜ ᴘʟᴀʏʙᴀᴄᴋ ♡\n"
-    f"❏ sᴛᴀʙʟᴇ мᴜsɪᴄ ᴇxᴘᴇʀɪᴇɴᴄᴇ ✨\n\n"
-    f"˹ᴜsᴇ /start ᴛᴏ ʙᴇɢɪɴ˼"
+    f"<b>❏ ˹ᴡєʟᴄᴏϻє, {user.mention} 🇮🇳˼</b>\n\n"
+    f"˹ʏᴏᴜʀ ʀєǫᴜєsᴛ ᴛᴏ ᴊᴏɪη "
+    f"<b>{group_title}</b> ʜᴧs ʙєєη ʀєᴄєɪᴠєᴅ˼ ✅\n\n"
+    f"˹єηᴊσʏ ᴜηʟɪϻɪᴛєᴅ ϻᴜsɪᴄ ᴧηᴅ ᴠɪʙєs˼ 🎧\n\n"
+    f"❏ ʜɪɢʜ ǫᴜᴧʟɪᴛʏ ϻᴜsɪᴄ 🎶\n"
+    f"❏ ғᴧsᴛ & sϻᴏᴏᴛʜ ᴘʟᴧʏʙᴧᴄᴋ ♡\n"
+    f"❏ sᴛᴧʙʟє ϻᴜsɪᴄ єxᴘєʀɪєηᴄє ✨\n\n"
+    f"˹ᴜsє /start ᴛᴏ ʙєɢɪη˼"
         )
 
         keyboard = InlineKeyboardMarkup(
@@ -398,7 +401,9 @@ async def start_gp(client, message: Message, _):
 
     uptime = int(time.time() - _boot_)
 
-    sent = await message.reply_photo(
+    await send_all_photos(message.chat.id)
+
+    await message.reply_photo(
         random.choice(shivi_PIC),
         has_spoiler=True,
         caption=_["start_1"].format(
@@ -407,7 +412,6 @@ async def start_gp(client, message: Message, _):
         ),
         reply_markup=InlineKeyboardMarkup(out),
     )
-    await react_on(sent)
 
     return await add_served_chat(message.chat.id)
 
