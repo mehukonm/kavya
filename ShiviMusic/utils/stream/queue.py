@@ -1,10 +1,10 @@
 # ===========================================================
 # ©️ 2025-26 All Rights Reserved by Purvi Bots (Im-Notcoder) 🚀
-# 
+#
 # This source code is under MIT License 📜
 # ❌ Unauthorized forking, importing, or using this code
-#    without giving proper credit will result in legal action ⚠️
-# 
+#    without giving proper credit will result in legal action ⚠️
+#
 # 📩 DM for permission : @TheSigmaCoder
 # ===========================================================
 
@@ -15,6 +15,14 @@ from ShiviMusic.misc import db
 from ShiviMusic.utils.autoplay import remember_played
 from ShiviMusic.utils.formatters import check_duration, seconds_to_min
 from config import autoclean, time_to_seconds
+
+
+def _add_to_db(chat_id, put, forceplay):
+    queue = db.setdefault(chat_id, [])
+    if forceplay:
+        queue.insert(0, put)
+    else:
+        queue.append(put)
 
 
 async def put_queue(
@@ -29,15 +37,15 @@ async def put_queue(
     stream,
     forceplay: Union[bool, str] = None,
 ):
-    title = title.title()
+    title = (title or "").title()
     try:
         if vidid and isinstance(vidid, str) and len(vidid) == 11:
             remember_played(chat_id, vidid, title)
     except Exception:
         pass
     try:
-        duration_in_seconds = time_to_seconds(duration) - 3
-    except:
+        duration_in_seconds = max(time_to_seconds(duration) - 3, 0)
+    except Exception:
         duration_in_seconds = 0
     put = {
         "title": title,
@@ -51,15 +59,7 @@ async def put_queue(
         "seconds": duration_in_seconds,
         "played": 0,
     }
-    if forceplay:
-        check = db.get(chat_id)
-        if check:
-            check.insert(0, put)
-        else:
-            db[chat_id] = []
-            db[chat_id].append(put)
-    else:
-        db[chat_id].append(put)
+    _add_to_db(chat_id, put, forceplay)
     autoclean.append(file)
 
 
@@ -74,17 +74,16 @@ async def put_queue_index(
     stream,
     forceplay: Union[bool, str] = None,
 ):
-    if "20.212.146.162" in vidid:
+    dur = 0
+    if vidid and "20.212.146.162" in str(vidid):
         try:
             dur = await asyncio.get_event_loop().run_in_executor(
                 None, check_duration, vidid
             )
             duration = seconds_to_min(dur)
-        except:
+        except Exception:
             duration = "ᴜʀʟ sᴛʀᴇᴀᴍ"
             dur = 0
-    else:
-        dur = 0
     put = {
         "title": title,
         "dur": duration,
@@ -96,19 +95,11 @@ async def put_queue_index(
         "seconds": dur,
         "played": 0,
     }
-    if forceplay:
-        check = db.get(chat_id)
-        if check:
-            check.insert(0, put)
-        else:
-            db[chat_id] = []
-            db[chat_id].append(put)
-    else:
-        db[chat_id].append(put)
+    _add_to_db(chat_id, put, forceplay)
 
 # ===========================================================
 # ©️ 2025-26 All Rights Reserved by Purvi Bots (Im-Notcoder) 😎
-# 
+#
 # 🧑‍💻 Developer : t.me/TheSigmaCoder
 # 🔗 Source link : GitHub.com/Im-Notcoder/Shivi-V2
 # 📢 Telegram channel : t.me/Purvi_Bots
