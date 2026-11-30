@@ -3,7 +3,7 @@
 # 
 # This source code is under MIT License 📜
 # ❌ Unauthorized forking, importing, or using this code
-#    without giving proper credit will result in legal action ⚠️
+#    without giving proper credit will result in legal action ⚠️
 # 
 # 📩 DM for permission : @TheSigmaCoder
 # ===========================================================
@@ -143,7 +143,7 @@ async def stream(
             button = aq_markup(_, chat_id, vidid)
             _qmsg = await app.send_message(
                 chat_id=original_chat_id,
-                text=_["queue_4"].format(position, title[:27], duration_min, user_mention),
+                text=_["queue_4"].format(position, title[:27], duration_min, user_mention, stream_type_text("video" if video else "audio")),
                 reply_markup=InlineKeyboardMarkup(button),
                 disable_web_page_preview=True
             )
@@ -174,7 +174,7 @@ async def stream(
             button = aq_markup(_, chat_id, token=_pn_token(chat_id, position))
             _qmsg = await app.send_message(
                 chat_id=original_chat_id,
-                text=_["queue_4"].format(position, title[:27], duration_min, user_mention),
+                text=_["queue_4"].format(position, title[:27], duration_min, user_mention, stream_type_text("audio")),
                 reply_markup=InlineKeyboardMarkup(button),
                 disable_web_page_preview=True
             )
@@ -206,7 +206,7 @@ async def stream(
             button = aq_markup(_, chat_id, token=_pn_token(chat_id, position))
             _qmsg = await app.send_message(
                 chat_id=original_chat_id,
-                text=_["queue_4"].format(position, title[:27], duration_min, user_mention),
+                text=_["queue_4"].format(position, title[:27], duration_min, user_mention, stream_type_text("video" if video else "audio")),
                 reply_markup=InlineKeyboardMarkup(button),
                 disable_web_page_preview=True
             )
@@ -241,7 +241,7 @@ async def stream(
             button = aq_markup(_, chat_id)
             _qmsg = await app.send_message(
                 chat_id=original_chat_id,
-                text=_["queue_4"].format(position, title[:27], duration_min, user_mention),
+                text=_["queue_4"].format(position, title[:27], duration_min, user_mention, stream_type_text("video" if video else "audio")),
                 reply_markup=InlineKeyboardMarkup(button),
                 disable_web_page_preview=True
             )
@@ -275,7 +275,7 @@ async def stream(
             position = len(db.get(chat_id)) - 1
             button = aq_markup(_, chat_id, token=_pn_token(chat_id, position))
             _qmsg = await mystic.edit_text(
-                text=_["queue_4"].format(position, title[:27], duration_min, user_mention),
+                text=_["queue_4"].format(position, title[:27], duration_min, user_mention, stream_type_text("video" if video else "audio")),
                 reply_markup=InlineKeyboardMarkup(button),
                 disable_web_page_preview=True
             )
