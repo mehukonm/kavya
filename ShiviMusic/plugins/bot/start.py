@@ -67,6 +67,41 @@ START_EFFECT_ID = 5107584321108051014
 
 REACTIONS = ["👍", "🔥", "❤️", "🥰", "🎉", "😍", "🤩"]
 
+try:
+    from pyrogram.types import LinkPreviewOptions
+except ImportError:  # purana pyrogram
+    LinkPreviewOptions = None
+
+
+def start_msg_kwargs(text: str, photo: str) -> dict:
+    """Photo ko link-preview card ki tarah text ke andar dikhata hai
+    (screenshot jaisa: bada photo + blue line wala box)."""
+    if LinkPreviewOptions:
+        return dict(
+            text=text,
+            link_preview_options=LinkPreviewOptions(
+                url=photo,
+                prefer_large_media=True,
+                show_above_text=True,
+            ),
+        )
+    # fallback: invisible link se preview
+    return dict(
+        text=f"<a href='{photo}'>\u200b</a>" + text,
+        disable_web_page_preview=False,
+    )
+
+
+async def edit_start_msg(cq, text: str, markup, photo: str = None):
+    """Start message text ho ya photo, dono me edit chal jaye."""
+    if cq.message.photo:
+        return await cq.edit_message_caption(caption=text, reply_markup=markup)
+    kwargs = start_msg_kwargs(text, photo or random.choice(shivi_PIC))
+    try:
+        await cq.edit_message_text(reply_markup=markup, **kwargs)
+    except TypeError:
+        await cq.edit_message_text(text=text, reply_markup=markup)
+
 
 async def react_on(msg):
     """Bot ke apne start message par reaction lagao."""
@@ -203,21 +238,20 @@ async def start_pm(client, message: Message, _):
     else:
         out = private_panel(_)
 
-        photo_args = dict(
-            photo=random.choice(shivi_PIC),
-            has_spoiler=True,
-            caption=_["start_2"].format(
+        msg_args = start_msg_kwargs(
+            _["start_2"].format(
                 message.from_user.mention,
                 app.mention,
             ),
-            reply_markup=InlineKeyboardMarkup(out),
+            random.choice(shivi_PIC),
         )
+        msg_args["reply_markup"] = InlineKeyboardMarkup(out)
         try:
             # message effect = poori screen par 👍 ka animation (sirf private chat me)
-            await message.reply_photo(**photo_args, effect_id=START_EFFECT_ID)
+            await message.reply_text(**msg_args, effect_id=START_EFFECT_ID)
         except Exception as e:
             print(f"[start] effect failed ({type(e).__name__}: {e}), normal bhej raha hu")
-            sent = await message.reply_photo(**photo_args)
+            sent = await message.reply_text(**msg_args)
             await react_on(sent)
 
         if await is_on_off(2):
@@ -258,11 +292,10 @@ async def support_info_cb(client, CallbackQuery):
 
     _ = get_string(await get_lang(CallbackQuery.message.chat.id))
 
-    await CallbackQuery.edit_message_caption(
-        caption=SUPPORT_INFO_TEXT.format(
-            chat=config.SUPPORT_CHAT, bot=app.mention
-        ),
-        reply_markup=InlineKeyboardMarkup(support_info_panel(_)),
+    await edit_start_msg(
+        CallbackQuery,
+        SUPPORT_INFO_TEXT.format(chat=config.SUPPORT_CHAT, bot=app.mention),
+        InlineKeyboardMarkup(support_info_panel(_)),
     )
 
 
@@ -275,11 +308,10 @@ async def back_to_start_cb(client, CallbackQuery):
 
     _ = get_string(await get_lang(CallbackQuery.message.chat.id))
 
-    await CallbackQuery.edit_message_caption(
-        caption=_["start_2"].format(
-            CallbackQuery.from_user.mention, app.mention
-        ),
-        reply_markup=InlineKeyboardMarkup(private_panel(_)),
+    await edit_start_msg(
+        CallbackQuery,
+        _["start_2"].format(CallbackQuery.from_user.mention, app.mention),
+        InlineKeyboardMarkup(private_panel(_)),
     )
 
 
