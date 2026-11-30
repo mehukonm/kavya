@@ -173,9 +173,9 @@ queue_7 : "\n**❖ ᴄʟɪᴄᴋ ση ʙυᴛᴛση ʙєʟσᴡ ᴛσ ɢєᴛ �
 queue_8 : "❖ <b>{0} ᴘʟᴧʏєʀ</b>\n\n🎄 <b>sᴛʀєᴧϻɪηɢ :</b> {1}\n\n🔗 <b>sᴛʀєᴧϻ ᴛʏᴘє :</b> {2}\n🥀 <b>ʀєǫυєsᴛєᴅ ʙʏ :</b> {3}\n{4}"
 
 
-stream_1 : "<blockquote><b>🎧 𝐒ʈᴧʀʈ𝛆ɗ 𝐒ʈʀ𝛆ɑɱɩŋʛ 𝐍๏Ꮗ</b></blockquote>\n<blockquote expandable><b>𝐓ɩtɭ𝛆 :</b> <a href='{0}'>{1}</a>\n<b>𝐃ʋɽɑʈɩσŋ :</b> {2}\n<b>𝐁ɣ :</b> {3}\n<b>𝐒ʈʀ𝛆ɑɱ ʈɣρ𝛆 :</b> {4}</blockquote>\n<blockquote><b>𝐏๏Ꮗ𝛆ɽ𝛆ɗ 𝐁ɣ :</b> <a href='https://t.me/kirti_bots'>𝐊ɩɽʈɩ 𝐁๏ʈʂ</a></blockquote>"
+stream_1 : "<blockquote><b>🎧 𝐒ʈᴧʀʈ𝛆ɗ 𝐒ʈʀ𝛆ɑɱɩŋʛ 𝐍๏Ꮗ</b></blockquote>\n<blockquote expandable><b>𝐓ɩtɭ𝛆 :</b> <a href='{0}'>{1}</a>\n<b>𝐃ʋɽɑʈɩσŋ :</b> {2}\n<b>𝐁ɣ :</b> {3}\n<b>𝐒ʈʀ𝛆ɑɱ ʈɣρ𝛆 :</b> {4}</blockquote>\n<blockquote><b>𝐏๏Ꮗ𝛆ɽ𝛆ɗ 𝐁ɣ :</b> <a href='https://t.me/kirti_bots'>˹ᴋɪʀᴛɪ ʙσᴛs˼</a></blockquote>"
 
-stream_2 : "<blockquote><b>🎧 𝐒ʈᴧʀʈ𝛆ɗ 𝐒ʈʀ𝛆ɑɱɩŋʛ 𝐍๏Ꮗ</b></blockquote>\n<blockquote expandable><b>𝐁ɣ :</b> {0}\n<b>𝐒ʈʀ𝛆ɑɱ ʈɣρ𝛆 :</b> 🔴 𝐋ɩᴠ𝛆</blockquote>\n<blockquote><b>𝐏๏Ꮗ𝛆ɽ𝛆ɗ 𝐁ɣ :</b> <a href='https://t.me/kirti_bots'>𝐊ɩɽʈɩ 𝐁๏ʈʂ</a></blockquote>"
+stream_2 : "<blockquote><b>🎧 𝐒ʈᴧʀʈ𝛆ɗ 𝐒ʈʀ𝛆ɑɱɩŋʛ 𝐍๏Ꮗ</b></blockquote>\n<blockquote expandable><b>𝐁ɣ :</b> {0}\n<b>𝐒ʈʀ𝛆ɑɱ ʈɣρ𝛆 :</b> 🔴 𝐋ɩᴠ𝛆</blockquote>\n<blockquote><b>𝐏๏Ꮗ𝛆ɽ𝛆ɗ 𝐁ɣ :</b> <a href='https://t.me/kirti_bots'>˹ᴋɪʀᴛɪ ʙσᴛs˼</a></blockquote>"
 
 CLOSE_BUTTON  : "• ᴄʟᴏsє •"
 BACK_BUTTON : "• ʙᴧᴄᴋ •"
