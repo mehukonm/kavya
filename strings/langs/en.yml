@@ -172,9 +172,9 @@ queue_6 : "<b>🕚 ᴅυʀᴧᴛɪση :</b> υηᴋησᴡη ᴅυʀᴧᴛɪσ�
 queue_7 : "\n**❖ ᴄʟɪᴄᴋ ση ʙυᴛᴛση ʙєʟσᴡ ᴛσ ɢєᴛ ᴡʜσʟє ǫυєυєᴅ ʟɪsᴛ.**"
 queue_8 : "❖ <b>{0} ᴘʟᴧʏєʀ</b>\n\n🎄 <b>sᴛʀєᴧϻɪηɢ :</b> {1}\n\n🔗 <b>sᴛʀєᴧϻ ᴛʏᴘє :</b> {2}\n🥀 <b>ʀєǫυєsᴛєᴅ ʙʏ :</b> {3}\n{4}"
 
-stream_1 : "<b><blockquote>🎧 Sᴛᴧʀᴛєᴅ Sᴛʀєᴧϻɪηɢ Nσᴡ</blockquote></b>\n<blockquote expandable><b>Tɪᴛʟє :</b> <a href=\"{0}\">{1}</a>\n<b>Dυʀᴧᴛɪση :</b> {2}\n<b>Bʏ :</b> {3}\n<b>Sᴛʀєᴧϻ Tʏᴘє :</b> {4}</blockquote>\n<blockquote><b>Pσᴡєʀєᴅ Bʏ : <a href=\"https://t.me/kirti_bots\">Kɪʀᴛɪ Bσᴛs</a></b></blockquote>"
+stream_1: "<b>🎧 𝐒ᴛᴧʀᴛєᴅ 𝐒ᴛʀєᴧϻɪηɢ 𝐍σᴡ</b>\n\n<b>𝐓ɪᴛʟє :</b> <a href=\"{0}\">{1}</a>\n<b>𝐃υʀᴧᴛɪση :</b> {2}\n<b>𝐁ʏ :</b> {3}\n<b>𝐌σᴅє :</b> {4}"
 
-stream_2 : "<b><blockquote>🎧 Sᴛᴧʀᴛєᴅ Sᴛʀєᴧϻɪηɢ Nσᴡ</blockquote></b>\n<blockquote><b>Bʏ :</b> {0}</blockquote>"
+stream_2: "<b>🎧 𝐒ᴛᴧʀᴛєᴅ 𝐒ᴛʀєᴧϻɪηɢ 𝐍σᴡ</b>\n\n<b>𝐁ʏ :</b> {0}"
 
 
 CLOSE_BUTTON  : "• ᴄʟᴏsє •"
