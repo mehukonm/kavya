@@ -1,7 +1,7 @@
 # ===========================================================
 # 🎭 MUSIC MOOD DETECTOR
 #
-# Categories : Sad 😢 | Romantic 🌹 | Love ❤️ | Party 🎉 | Bhakti 🙏
+# Categories : Sad 😢 | Romantic 🌹 | Love ❤️ | Party 🎉 | Bhakti 🙏 | Bhojpuri 🎤
 #
 #   /mood               -> mood chunne ka panel
 #   /mood sad           -> seedha Sad songs
@@ -148,10 +148,31 @@ MOODS = {
             "गणेश", "आरती", "मंदिर", "पूजा", "जय", "महादेव", "भोलेनाथ",
         ),
     },
+    "bhojpuri": {
+        "emoji": "🎤",
+        "label": "ʙʜᴏᴊᴘᴜʀɪ",
+        "queries": [
+            "bhojpuri songs",
+            "new bhojpuri songs",
+            "bhojpuri hit songs",
+            "pawan singh bhojpuri songs",
+            "khesari lal yadav bhojpuri songs",
+            "neelkamal singh bhojpuri songs",
+            "bhojpuri dj songs",
+            "bhojpuri romantic songs",
+        ],
+        "max_min": 10,
+        "words": (
+            "bhojpuri", "bhojpuriya", "bhojpuri song", "pawan singh", "khesari", "khesari lal",
+            "neelkamal", "arvind akela", "kallu", "ritesh pandey", "pramod premi", "dinesh lal",
+            "bihari", "purvanchali", "chhath", "chhathi maiya",
+            "भोजपुरी", "पवन सिंह", "खेसारी", "नीलकमल", "बिहारी", "छठ",
+        ),
+    },
 }
 
 # Pehle specific -> baad me general (love sabse last, kyunki 'dil' jaise words common hain)
-_DETECT_ORDER = ("bhakti", "party", "sad", "romantic", "love")
+_DETECT_ORDER = ("bhojpuri", "bhakti", "party", "sad", "romantic", "love")
 
 
 def _has_word(text: str, w: str) -> bool:
@@ -246,7 +267,7 @@ def moods_markup() -> InlineKeyboardMarkup:
         [
             [b("sad"), b("romantic")],
             [b("love"), b("party")],
-            [b("bhakti")],
+            [b("bhakti"), b("bhojpuri")],
             [_btn("ᴄʟᴏsᴇ", "close", _RED)],
         ]
     )
