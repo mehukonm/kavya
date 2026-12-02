@@ -18,6 +18,7 @@
 
 import asyncio
 import html
+import random
 import re
 import time
 import traceback
@@ -29,11 +30,10 @@ from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 from ShiviMusic import app
 from ShiviMusic.plugins.misc.kirti_ai import _has_name
 from ShiviMusic.plugins.play.favourites import _can_play, _start_stream
-from ShiviMusic.plugins.play.mood import MOODS, detect_mood, fetch_mood_tracks
+from ShiviMusic.plugins.play.mood import MOODS, _duration_ok, detect_mood
+from ShiviMusic.utils.recommend import _search_many, _unique_songs
 from config import BANNED_USERS
 
-BATCH_SIZE = 25  # ek round me kitne songs mangwane hain
-MAX_ROUNDS = 20  # unlimited = jab tak naye songs milte rahein (safety cap)
 SHOW_ROWS = 15  # message me sirf itne songs dikhao (baaki "+N more")
 COOLDOWN_SEC = 20  # ek user ke liye spam guard
 MAX_WORDS = 12  # lamba message = normal chat, ignore
@@ -116,22 +116,14 @@ def is_blocked_track(track: dict) -> bool:
 
 
 async def _collect_tracks(chat_id: int, key: str) -> list:
-    """Unlimited playlist: rounds me songs laao, duplicate + blocked hatao."""
-    seen, out = set(), []
-    for _ in range(MAX_ROUNDS):
-        batch = await fetch_mood_tracks(chat_id, key, count=BATCH_SIZE)
-        fresh = 0
-        for t in batch or []:
-            if t["vidid"] in seen:
-                continue
-            seen.add(t["vidid"])
-            if is_blocked_track(t):
-                continue
-            out.append(t)
-            fresh += 1
-        if not fresh:  # naye songs khatam
-            break
-    return out
+    """Fast + unlimited: mood ki SAARI queries ek hi baar me search, phir filter."""
+    data = MOODS[key]
+    pool = await _search_many(list(data["queries"]), None)
+    pool = [t for t in pool if _duration_ok(t, data["max_min"])]
+    pool = _unique_songs(pool)
+    pool = [t for t in pool if not is_blocked_track(t)]
+    random.shuffle(pool)
+    return pool
 
 
 # ---------------------------------------------------------------
@@ -200,10 +192,12 @@ async def _butler_play(message, key: str):
                 parse_mode=ParseMode.HTML,
                 reply_markup=_close_markup(user.id),
             )
-        await mystic.edit_text(
-            _playlist_text(key, tracks),
-            parse_mode=ParseMode.HTML,
-            reply_markup=_close_markup(user.id),
+        asyncio.create_task(
+            mystic.edit_text(
+                _playlist_text(key, tracks),
+                parse_mode=ParseMode.HTML,
+                reply_markup=_close_markup(user.id),
+            )
         )
         songs = [
             {"vidid": t["vidid"], "title": t["title"], "dur": t["duration_min"]}
