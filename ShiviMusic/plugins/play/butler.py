@@ -1,25 +1,19 @@
 # ===========================================================
 # 🎩 AI MUSIC BUTLER
 #
-# User bole  : "Love songs play karo"
-# Bot kare   : mood detect -> us mood ki playlist apne aap banaye -> VC me bajaye
-#
 #   Love songs play karo        (group me normal text, command nahi chahiye)
 #   sad gaane chalao
 #   play party songs
 #   bhajan laga do
-#   /butler love songs          (command se bhi chalta hai)
-#   /butler                     (usage + mood list)
+#   /kirti love songs   (ya bina "/" ke: kirti love songs)
+#   /kirti              (usage + mood list)
 #
 # Moods : sad 😢 | romantic 🌹 | love ❤️ | party 🎉 | bhakti 🙏
 #
-# Kaise kaam karta hai:
-#   * Mood detect + songs laana -> plugins/play/mood.py (same engine)
-#   * VC me bajana / queue / permission check -> plugins/play/favourites.py
-#   * Plain text tabhi pakadta hai jab 3 cheezein ho:
-#       play word (play/chalao/bajao/laga do...) + music word (song/gaane/
-#       bhajan...) + koi mood.  Isse normal chat ya "/play <song>" disturb
-#       nahi hota.
+# NEW:
+#   * Country filter  -> 10 other countries ke songs skip (BLOCKED_COUNTRIES)
+#   * Close button    -> playlist message pe ❌ Close
+#   * Unlimited songs -> playlist ki limit hata di, rounds me songs laata rehta hai
 # ===========================================================
 
 import asyncio
@@ -30,6 +24,7 @@ import traceback
 
 from pyrogram import filters
 from pyrogram.enums import ChatType, ParseMode
+from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 from ShiviMusic import app
 from ShiviMusic.plugins.misc.kirti_ai import _has_name
@@ -37,9 +32,38 @@ from ShiviMusic.plugins.play.favourites import _can_play, _start_stream
 from ShiviMusic.plugins.play.mood import MOODS, detect_mood, fetch_mood_tracks
 from config import BANNED_USERS
 
-PLAYLIST_SIZE = 10  # butler ek baar me kitne songs ki playlist banayega
+BATCH_SIZE = 25  # ek round me kitne songs mangwane hain
+MAX_ROUNDS = 20  # unlimited = jab tak naye songs milte rahein (safety cap)
+SHOW_ROWS = 15  # message me sirf itne songs dikhao (baaki "+N more")
 COOLDOWN_SEC = 20  # ek user ke liye spam guard
 MAX_WORDS = 12  # lamba message = normal chat, ignore
+
+# ---------------------------------------------------------------
+# 🌍 10 other countries jinke songs NAHI chalne chahiye.
+# Title/channel me keyword ya unki script mile to song skip.
+# Country badalni ho to is dict me edit karo.
+# ---------------------------------------------------------------
+BLOCKED_COUNTRIES = {
+    "Pakistan": ("pakistan", "pakistani", "urdu", "coke studio pakistan", "ary digital"),
+    "Bangladesh": ("bangladesh", "bangladeshi"),
+    "Korea": ("korean", "kpop", "k-pop", "bts", "blackpink"),
+    "Japan": ("japanese", "jpop", "j-pop", "anime"),
+    "China": ("chinese", "cpop", "c-pop", "mandarin"),
+    "Indonesia": ("indonesia", "indonesian", "lagu"),
+    "Turkey": ("turkish", "turkce", "türkçe"),
+    "Arab": ("arabic", "arab", "khaleeji"),
+    "Russia": ("russian", "russkiy"),
+    "Thailand": ("thai", "thailand"),
+}
+# Non-Indian scripts (Devanagari/Hindi allowed rahegi)
+_BLOCKED_SCRIPTS = re.compile(
+    "[가-힯"  # Korean
+    "぀-ヿ"  # Japanese kana
+    "一-鿿"  # Chinese
+    "؀-ۿ"  # Arabic / Urdu
+    "Ѐ-ӿ"  # Russian
+    "฀-๿]"  # Thai
+)
 
 # Play ka matlab nikalne wale shabd
 _PLAY_WORDS = (
@@ -79,6 +103,46 @@ def butler_mood(text: str):
     return detect_mood(text)
 
 
+# ---------------------------------------------------------------
+# 🌍 Country filter
+# ---------------------------------------------------------------
+def is_blocked_track(track: dict) -> bool:
+    """True agar song un 10 countries me se kisi ka lagta hai."""
+    raw = f"{track.get('title', '')} {track.get('channel', '')}"
+    if _BLOCKED_SCRIPTS.search(raw):
+        return True
+    text = raw.lower()
+    return any(_any(text, kws) for kws in BLOCKED_COUNTRIES.values())
+
+
+async def _collect_tracks(chat_id: int, key: str) -> list:
+    """Unlimited playlist: rounds me songs laao, duplicate + blocked hatao."""
+    seen, out = set(), []
+    for _ in range(MAX_ROUNDS):
+        batch = await fetch_mood_tracks(chat_id, key, count=BATCH_SIZE)
+        fresh = 0
+        for t in batch or []:
+            if t["vidid"] in seen:
+                continue
+            seen.add(t["vidid"])
+            if is_blocked_track(t):
+                continue
+            out.append(t)
+            fresh += 1
+        if not fresh:  # naye songs khatam
+            break
+    return out
+
+
+# ---------------------------------------------------------------
+# UI
+# ---------------------------------------------------------------
+def _close_markup(user_id: int) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        [[InlineKeyboardButton("❌ ᴄʟᴏsᴇ", callback_data=f"butler_close|{user_id}")]]
+    )
+
+
 def _usage_text() -> str:
     moods = " • ".join(f"{d['emoji']} {d['label']}" for d in MOODS.values())
     return (
@@ -86,7 +150,7 @@ def _usage_text() -> str:
         "<blockquote><b>ʙᴏʟᴏ ᴋɪ ᴋᴀɪsᴇ ɢᴀᴀɴᴇ ᴄʜᴀʜɪʏᴇ, ᴘʟᴀʏʟɪsᴛ ᴍᴇʀᴀ ᴋᴀᴀᴍ.</b></blockquote>\n"
         "<b>ᴇxᴀᴍᴘʟᴇ :</b>\n"
         "<code>Love songs play karo</code>\n"
-        "<code>/butler sad songs</code>\n\n"
+        "<code>/kirti sad songs</code>\n<code>kirti sad songs</code>\n\n"
         f"<b>ᴍᴏᴏᴅs :</b> {moods}"
     )
 
@@ -94,12 +158,16 @@ def _usage_text() -> str:
 def _playlist_text(key: str, tracks: list) -> str:
     d = MOODS[key]
     rows = "\n".join(
-        f"{i}. {html.escape(t['title'][:45])}" for i, t in enumerate(tracks, 1)
+        f"{i}. {html.escape(t['title'][:45])}"
+        for i, t in enumerate(tracks[:SHOW_ROWS], 1)
     )
+    extra = len(tracks) - SHOW_ROWS
+    if extra > 0:
+        rows += f"\n… +{extra} ᴀᴜʀ ɢᴀᴀɴᴇ"
     return (
         f"<b>🎩 ʙᴜᴛʟᴇʀ ɴᴇ {d['emoji']} {d['label']} ᴘʟᴀʏʟɪsᴛ ʙᴀɴᴀ ᴅɪ</b>\n"
         f"<blockquote expandable>{rows}</blockquote>\n"
-        "<i>ᴘʟᴀʏ sʜᴜʀᴜ ʜᴏ ʀᴀʜᴀ ʜᴀɪ...</i>"
+        f"<i>ᴛᴏᴛᴀʟ {len(tracks)} ɢᴀᴀɴᴇ • ᴘʟᴀʏ sʜᴜʀᴜ ʜᴏ ʀᴀʜᴀ ʜᴀɪ...</i>"
     )
 
 
@@ -123,15 +191,19 @@ async def _butler_play(message, key: str):
         mystic = await message.reply_text(
             f"<b>🎩 {d['emoji']} {d['label']} ᴘʟᴀʏʟɪsᴛ ʙᴀɴᴀ ʀᴀʜᴀ ʜᴜɴ...</b>",
             parse_mode=ParseMode.HTML,
+            reply_markup=_close_markup(user.id),
         )
-        tracks = await fetch_mood_tracks(chat_id, key, count=PLAYLIST_SIZE)
+        tracks = await _collect_tracks(chat_id, key)
         if not tracks:
             return await mystic.edit_text(
                 "<b>❌ ᴀʙʜɪ sᴏɴɢs ɴᴀʜɪ ᴍɪʟᴇ, ᴅᴏʙᴀʀᴀ ᴛʀʏ ᴋᴀʀᴏ.</b>",
                 parse_mode=ParseMode.HTML,
+                reply_markup=_close_markup(user.id),
             )
         await mystic.edit_text(
-            _playlist_text(key, tracks), parse_mode=ParseMode.HTML
+            _playlist_text(key, tracks),
+            parse_mode=ParseMode.HTML,
+            reply_markup=_close_markup(user.id),
         )
         songs = [
             {"vidid": t["vidid"], "title": t["title"], "dur": t["duration_min"]}
@@ -141,26 +213,58 @@ async def _butler_play(message, key: str):
 
 
 # ---------------------------------------------------------------
+# ❌ Close button
+# ---------------------------------------------------------------
+@app.on_callback_query(filters.regex(r"^butler_close\|") & ~BANNED_USERS)
+async def butler_close(client, query):
+    try:
+        owner_id = int(query.data.split("|")[1])
+        allowed = query.from_user.id == owner_id
+        if not allowed:
+            try:
+                m = await client.get_chat_member(query.message.chat.id, query.from_user.id)
+                allowed = m.status.name in ("OWNER", "ADMINISTRATOR")
+            except Exception:
+                allowed = False
+        if not allowed:
+            return await query.answer(
+                "Sirf playlist chalane wala ya admin close kar sakta hai.", show_alert=True
+            )
+        await query.message.delete()
+    except Exception:
+        traceback.print_exc()
+
+
+# ---------------------------------------------------------------
 # /butler command
 # ---------------------------------------------------------------
 @app.on_message(
-    filters.command(["butler", "aibutler", "musicbutler"]) & ~BANNED_USERS
+    filters.command(["kirti"], prefixes=["/", "!", ".", ""]) & ~BANNED_USERS
 )
-async def butler_command(client, message):
+async def kirti_command(client, message):
     try:
+        text = message.text or ""
+        slash = text.startswith(("/", "!", "."))
         arg = " ".join(message.command[1:]).strip()
         key = detect_mood(arg) if arg else None
         if not key:
-            return await message.reply_text(_usage_text(), parse_mode=ParseMode.HTML)
+            # bina "/" ke normal chat ("kirti kaisi ho") ko disturb mat karo
+            if slash:
+                return await message.reply_text(
+                    _usage_text(),
+                    parse_mode=ParseMode.HTML,
+                    reply_markup=_close_markup(message.from_user.id),
+                )
+            return
         await _butler_play(message, key)
+        message.stop_propagation()  # kirti_ai double reply na de
     except Exception:
         traceback.print_exc()
 
 
 # ---------------------------------------------------------------
 # Plain text: "Love songs play karo"
-# group=8 -> kirti_ai (group=7) ke baad. Agar message me bot ka naam hai
-# to kirti_ai hi handle karta hai, yahan skip.
+# group=8 -> kirti_ai (group=7) ke baad.
 # ---------------------------------------------------------------
 @app.on_message(
     filters.text
