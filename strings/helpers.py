@@ -198,7 +198,7 @@ HELP_11 = P(
     Q(
         "❀ ʙᴏʟᴏ ᴋɪ ᴋᴀɪsᴇ ɢᴀᴀɴᴇ ᴄʜᴀʜɪʏᴇ, ʙᴏᴛ ᴀᴘɴᴇ ᴀᴀᴘ ᴘʟᴀʏʟɪsᴛ ʙᴀɴᴀᴋᴇ ᴠᴄ ᴍᴇ ʙᴀᴊᴀ ᴅᴇɢᴀ.",
         "➻ <code>Love songs play karo</code> : ɢʀᴏᴜᴘ ᴍᴇ sᴇᴇᴅʜᴀ ʟɪᴋʜᴏ (ᴄᴏᴍᴍᴀɴᴅ ᴋɪ ᴢᴀʀᴏᴏʀᴀᴛ ɴᴀʜɪ).",
-        "➻ /butler [ᴍᴏᴏᴅ] : ᴄᴏᴍᴍᴀɴᴅ sᴇ ʙʜɪ ᴄʜᴀʟᴛᴀ ʜᴀɪ, ᴊᴇsᴇ <code>/butler sad songs</code>.",
+        "➻ /Kirti [ᴍᴏᴏᴅ] : ᴄᴏᴍᴍᴀɴᴅ sᴇ ʙʜɪ ᴄʜᴀʟᴛᴀ ʜᴀɪ, ᴊᴇsᴇ <code>/Kirti sad songs</code>.",
         "• ᴍᴏᴏᴅs : sᴀᴅ • ʀᴏᴍᴀɴᴛɪᴄ • ʟᴏᴠᴇ • ᴘᴀʀᴛʏ • ʙʜᴀᴋᴛɪ",
         "• ᴏᴛʜᴇʀ ᴇxᴀᴍᴘʟᴇs : <code>sad gaane chalao</code>, <code>play party songs</code>, <code>bhajan laga do</code>",
         "• ᴇᴋ ʙᴀᴀʀ ᴍᴇ 10 ɢᴀᴀɴᴏɴ ᴋɪ ᴘʟᴀʏʟɪsᴛ ʙᴀɴᴛɪ ʜᴀɪ, ʜᴀʀ ʙᴀᴀʀ ɴᴀʏᴇ ɢᴀᴀɴᴇ.",
