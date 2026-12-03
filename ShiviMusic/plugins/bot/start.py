@@ -11,6 +11,7 @@
 import time
 import random
 import asyncio
+import traceback
 
 from pyrogram import enums, filters
 from pyrogram.enums import ChatType
@@ -116,11 +117,27 @@ async def edit_start_msg(cq, text: str, markup, photo: str = None):
 
 
 def _help_markup(_):
-    """Help panel keyboard (Back button ke saath, warna simple)."""
+    """Help panel keyboard (help_pannel pehle se InlineKeyboardMarkup return karta hai)."""
     try:
-        return InlineKeyboardMarkup(help_pannel(_, True))
+        return help_pannel(_, True)
     except TypeError:
-        return InlineKeyboardMarkup(help_pannel(_))
+        return help_pannel(_)
+
+
+async def _send_help_photo(chat_id, _):
+    """Help photo + panel bhejta hai. Fail ho to error print karke text bhejta hai."""
+    caption = _["help_1"].format(config.SUPPORT_CHAT)
+    try:
+        return await app.send_photo(
+            chat_id=chat_id,
+            photo=random.choice(shivi_PIC),
+            caption=caption,
+            reply_markup=_help_markup(_),
+        )
+    except Exception as e:
+        print(f"[help] failed ({type(e).__name__}: {e})")
+        traceback.print_exc()
+        return await app.send_message(chat_id, caption)
 
 
 # ======================================================
@@ -139,11 +156,7 @@ async def help_pm(client, message: Message, _):
     except Exception:
         pass
 
-    await message.reply_photo(
-        random.choice(shivi_PIC),
-        caption=_["help_1"].format(config.SUPPORT_CHAT),
-        reply_markup=_help_markup(_),
-    )
+    await _send_help_photo(message.chat.id, _)
     message.stop_propagation()
 
 
@@ -165,12 +178,7 @@ async def help_open_cb(client, CallbackQuery):
     except Exception:
         pass
 
-    await app.send_photo(
-        chat_id=CallbackQuery.message.chat.id,
-        photo=random.choice(shivi_PIC),
-        caption=_["help_1"].format(config.SUPPORT_CHAT),
-        reply_markup=_help_markup(_),
-    )
+    await _send_help_photo(CallbackQuery.message.chat.id, _)
     CallbackQuery.stop_propagation()
 
 
