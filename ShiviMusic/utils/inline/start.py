@@ -5,6 +5,7 @@
 # ===========================================================
 
 import inspect
+import logging
 import random
 
 from pyrogram.types import InlineKeyboardButton
@@ -12,10 +13,24 @@ from pyrogram.types import InlineKeyboardButton
 import config
 from ShiviMusic import app
 
+LOGGER = logging.getLogger(__name__)
+
 # Check if the installed pyrogram/fork natively accepts these args
 _PARAMS = inspect.signature(InlineKeyboardButton.__init__).parameters
 _SUPPORTS_ICON = "icon_custom_emoji_id" in _PARAMS
 _SUPPORTS_STYLE = "style" in _PARAMS
+
+if not _SUPPORTS_STYLE:
+    LOGGER.warning(
+        "Installed pyrogram does not support button 'style'. "
+        "Colours won't show. Fix: pip uninstall -y pyrogram && "
+        "pip install -U kurigram"
+    )
+if not _SUPPORTS_ICON:
+    LOGGER.warning(
+        "Installed pyrogram does not support 'icon_custom_emoji_id'. "
+        "Custom emoji icons won't show."
+    )
 
 # primary = blue, success = green, danger = red
 _COLORS = ["primary", "success", "danger"]
@@ -29,7 +44,8 @@ def _btn(
 ) -> InlineKeyboardButton:
     """Create an InlineKeyboardButton with custom emoji + colour support.
 
-    style can be: "primary", "success", "danger" or "random".
+    style can be: "primary" (blue), "success" (green),
+    "danger" (red) or "random".
     """
     if style == "random":
         style = random.choice(_COLORS)
@@ -40,21 +56,7 @@ def _btn(
     if style and _SUPPORTS_STYLE:
         extra["style"] = style
 
-    btn = InlineKeyboardButton(text=text, **extra, **kwargs)
-
-    # Fallback for forks that don't accept these args in __init__
-    if icon_custom_emoji_id and not _SUPPORTS_ICON:
-        try:
-            setattr(btn, "icon_custom_emoji_id", str(icon_custom_emoji_id))
-        except Exception:
-            pass
-    if style and not _SUPPORTS_STYLE:
-        try:
-            setattr(btn, "style", style)
-        except Exception:
-            pass
-
-    return btn
+    return InlineKeyboardButton(text=text, **extra, **kwargs)
 
 
 # ===========================================================
@@ -69,13 +71,13 @@ def start_panel(_):
                 text=f"{_['S_B_1']}",
                 url=f"https://t.me/{app.username}?startgroup=true",
                 icon_custom_emoji_id="6285259654977036895",
-                style="random",
+                style="primary",
             ),
             _btn(
                 text=f"{_['S_B_2']}",
                 url=config.SUPPORT_CHAT,
                 icon_custom_emoji_id="6280582160713786149",
-                style="random",
+                style="success",
             ),
         ],
     ]
@@ -95,7 +97,7 @@ def private_panel(_):
                 text="✙ ʌᴅᴅ ϻє ɪη ʏσυʀ ɢʀσυᴘ ✙",
                 url=f"https://t.me/{app.username}?startgroup=true",
                 icon_custom_emoji_id="6285259654977036895",
-                style="random",
+                style="primary",
             )
         ],
         [
@@ -103,13 +105,13 @@ def private_panel(_):
                 text="˹ ❍ᴡηєʀ ˼",
                 user_id=config.OWNER_ID,
                 icon_custom_emoji_id="6280798188978840619",
-                style="random",
+                style="success",
             ),
             _btn(
                 text="˹ sυᴘᴘσʀᴛ ˼",
                 callback_data="support_info",
                 icon_custom_emoji_id="6278234608899204440",
-                style="random",
+                style="success",
             ),
         ],
         [
@@ -117,7 +119,7 @@ def private_panel(_):
                 text="˹ ʜєʟᴘ ᴧηᴅ ᴄσϻϻᴧηᴅs ˼",
                 callback_data="settings_back_helper",
                 icon_custom_emoji_id="6282902589809894216",
-                style="random",
+                style="primary",
             )
         ],
     ]
@@ -137,20 +139,20 @@ def support_info_panel(_):
                 text="˹ sυᴘᴘσʀᴛ ˼",
                 url=config.SUPPORT_CHAT,
                 icon_custom_emoji_id="6278234608899204440",
-                style="random",
+                style="primary",
             ),
             _btn(
                 text="˹ υᴘᴅᴧᴛєs ˼",
                 url=config.SUPPORT_CHANNEL,
                 icon_custom_emoji_id="6280582160713786149",
-                style="random",
+                style="success",
             ),
         ],
         [
             _btn(
                 text="⌯ ʙᴧᴄᴋ ⌯",
                 callback_data="back_to_start",
-                style="random",
+                style="danger",
             )
         ],
     ]
