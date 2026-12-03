@@ -22,7 +22,7 @@ API_HASH = getenv("API_HASH", "916a9424dd1e58ab7955001ccc0172b3")
 BOT_TOKEN = getenv("BOT_TOKEN", None)
 
 # ======================================================
-OWNER_ID = int(getenv("OWNER_ID", 8857291657))
+OWNER_ID = int(getenv("OWNER_ID", 8957532324))
 OWNER_USERNAME = getenv("OWNER_USERNAME", "Only_badnam")
 BOT_USERNAME = getenv("BOT_USERNAME", "kirtiprobot")
 BOT_NAME = getenv("BOT_NAME", "Kirti Music")
