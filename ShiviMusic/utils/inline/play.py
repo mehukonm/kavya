@@ -46,28 +46,12 @@ def _progress_bar(played_sec, duration_sec, size=12):
     return "─" * pos + "▷" + "─" * (size - 1 - pos)
 
 
-def _seek_row(chat_id):
-    """20 second aage / peeche ke buttons."""
-    return [
-        InlineKeyboardButton(
-            text="◁◁ 20s",
-            callback_data=f"SEEK back|{chat_id}",
-            style=BLUE,
-        ),
-        InlineKeyboardButton(
-            text="20s ▷▷",
-            callback_data=f"SEEK fwd|{chat_id}",
-            style=BLUE,
-        ),
-    ]
-
-
 def _owner_support_row():
-    """Owner + Support buttons (links ke saath)."""
+    """Updates + Support buttons (links ke saath)."""
     return [
         InlineKeyboardButton(
-            text="˹ ❍ᴡηєʀ ˼",
-            url=f"tg://user?id={config.OWNER_ID}",
+            text="˹ υᴘᴅᴧᴛєs ˼",
+            url=config.SUPPORT_CHANNEL,
             style=GREEN,
         ),
         InlineKeyboardButton(
@@ -106,7 +90,6 @@ def stream_markup_timer(_, chat_id, played, dur):
             ),
         ],
         _control_rows(chat_id),
-        _seek_row(chat_id),
         _owner_support_row(),
         [
             InlineKeyboardButton(text=_["CLOSE_BUTTON"], callback_data="close", style=RED),
@@ -118,7 +101,6 @@ def stream_markup_timer(_, chat_id, played, dur):
 def stream_markup(_, chat_id):
     buttons = [
         _control_rows(chat_id),
-        _seek_row(chat_id),
         _owner_support_row(),
         [
             InlineKeyboardButton(text=_["CLOSE_BUTTON"], callback_data="close", style=RED),
