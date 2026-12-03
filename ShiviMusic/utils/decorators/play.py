@@ -62,6 +62,17 @@ from strings import get_string
 links = {}
 
 
+# ---- Coloured buttons: green = SUCCESS, red = DANGER ----
+# Library me style support na ho to plain button banega, crash nahi hoga.
+def _color_button(color: str, **kwargs) -> InlineKeyboardButton:
+    try:
+        from pyrogram.enums import ButtonStyle
+
+        return InlineKeyboardButton(style=getattr(ButtonStyle, color), **kwargs)
+    except (ImportError, AttributeError, TypeError):
+        return InlineKeyboardButton(**kwargs)
+
+
 def PlayWrapper(command):
     async def wrapper(client, message):
 
@@ -167,14 +178,29 @@ def PlayWrapper(command):
                         _["str_1"]
                     )
 
-                # Upar "Add me" button, neeche purane Support / Close
+                # Upar "Add me" button, neeche Close
                 add_row = [
-                    InlineKeyboardButton(
+                    _color_button(
+                        "SUCCESS",
                         text=_["S_B_3"],
                         url=f"https://t.me/{app.username}?startgroup=true",
                     )
                 ]
-                buttons = [add_row] + list(botplaylist_markup(_))
+
+                # Support (link wala button) hata do, sirf Close rahe
+                buttons = [add_row]
+                for row in botplaylist_markup(_):
+                    row = [
+                        _color_button(
+                            "DANGER",
+                            text=b.text,
+                            callback_data=b.callback_data,
+                        )
+                        for b in row
+                        if not b.url
+                    ]
+                    if row:
+                        buttons.append(row)
 
                 return await message.reply_photo(
                     photo=PLAYLIST_IMG_URL,
