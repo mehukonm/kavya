@@ -13,6 +13,7 @@ import logging
 import random
 from typing import Union
 
+from pyrogram import enums
 from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 from ShiviMusic import app
@@ -34,6 +35,19 @@ if not _SUPPORTS_STYLE:
 _COLORS = ["primary", "success", "danger"]
 
 
+def _style(value):
+    """String ("primary"/"success"/"danger") ko enums.ButtonStyle me badalta hai
+    (kurigram fork enum hi expect karta hai, plain string par error aa sakta hai)."""
+    if value is None:
+        return None
+    button_style = getattr(enums, "ButtonStyle", None)
+    if button_style is None:
+        return value
+    if isinstance(value, button_style):
+        return value
+    return getattr(button_style, str(value).upper(), None)
+
+
 def _btn(text: str, style: str = None, **kwargs) -> InlineKeyboardButton:
     """Create an InlineKeyboardButton with colour support.
 
@@ -42,6 +56,7 @@ def _btn(text: str, style: str = None, **kwargs) -> InlineKeyboardButton:
     """
     if style == "random":
         style = random.choice(_COLORS)
+    style = _style(style)
 
     extra = {}
     if style and _SUPPORTS_STYLE:
