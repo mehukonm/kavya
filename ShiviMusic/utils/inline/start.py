@@ -1,169 +1,539 @@
-# ===========================================================
+# =======================================================
 # ©️ 2025-26 All Rights Reserved by Purvi Bots (Im-Notcoder) 🚀
 #
 # This source code is under MIT License 📜
-# ===========================================================
+# Unauthorized forking, importing, or using this code
+# without giving proper credit will result in legal action ⚠️
+#
+# 📩 DM for permission : @TheSigmaCoder
+# =======================================================
 
-import inspect
-import logging
+import time
 import random
+import asyncio
+import traceback
 
-from pyrogram.types import InlineKeyboardButton
+from pyrogram import enums, filters
+from pyrogram.enums import ChatType
+from pyrogram.types import (
+    ChatJoinRequest,
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    InputMediaPhoto,
+    Message,
+)
+from py_yt import VideosSearch
 
 import config
+
 from ShiviMusic import app
+from ShiviMusic.misc import _boot_
+from ShiviMusic.plugins.sudo.sudoers import sudoers_list
+from ShiviMusic.utils.database import (
+    get_served_chats,
+    get_served_users,
+    add_served_chat,
+    add_served_user,
+    blacklisted_chats,
+    get_lang,
+    is_banned_user,
+    is_on_off,
+)
+from ShiviMusic.utils.decorators.language import LanguageStart
+from ShiviMusic.utils.formatters import get_readable_time
+from ShiviMusic.utils.inline import (
+    help_pannel,
+    private_panel,
+    start_panel,
+    support_info_panel,
+)
+from config import BANNED_USERS
+from strings import get_string
 
-LOGGER = logging.getLogger(__name__)
 
-# Check if the installed pyrogram/fork natively accepts these args
-_PARAMS = inspect.signature(InlineKeyboardButton.__init__).parameters
-_SUPPORTS_ICON = "icon_custom_emoji_id" in _PARAMS
-_SUPPORTS_STYLE = "style" in _PARAMS
+shivi_PIC = [
+    "https://files.catbox.moe/4ojtc4.jpg",
+    "https://files.catbox.moe/30wg78.jpg",
+    "https://files.catbox.moe/4ojtc4.jpg",
+    "https://files.catbox.moe/30wg78.jpg",
+    "https://files.catbox.moe/4ojtc4.jpg",
+    "https://files.catbox.moe/30wg78.jpg",
+    "https://files.catbox.moe/4ojtc4.jpg",
+    "https://files.catbox.moe/30wg78.jpg",
+]
 
-if not _SUPPORTS_STYLE:
-    LOGGER.warning(
-        "Installed pyrogram does not support button 'style'. "
-        "Colours won't show. Fix: pip uninstall -y pyrogram && "
-        "pip install -U kurigram"
+
+async def send_all_photos(chat_id):
+    """shivi_PIC ki saari photos ek album me bhejta hai (Telegram limit: max 10)."""
+    pics = list(dict.fromkeys(shivi_PIC))[:10]  # duplicate links hata ke
+    if not pics:
+        return
+    try:
+        if len(pics) == 1:
+            await app.send_photo(chat_id, pics[0])
+        else:
+            await app.send_media_group(
+                chat_id,
+                [InputMediaPhoto(url) for url in pics],
+            )
+    except Exception as e:
+        print(f"[start] album failed ({type(e).__name__}: {e})")
+
+
+try:
+    from pyrogram.types import LinkPreviewOptions
+except ImportError:  # purana pyrogram
+    LinkPreviewOptions = None
+
+
+def start_msg_kwargs(text: str, photo: str) -> dict:
+    """Photo ko link-preview card ki tarah text ke andar dikhata hai
+    (screenshot jaisa: bada photo + blue line wala box)."""
+    if LinkPreviewOptions:
+        return dict(
+            text=text,
+            link_preview_options=LinkPreviewOptions(
+                url=photo,
+                prefer_large_media=True,
+                show_above_text=True,
+            ),
+        )
+    # fallback: invisible link se preview
+    return dict(
+        text=f"<a href='{photo}'>\u200b</a>" + text,
+        disable_web_page_preview=False,
     )
-if not _SUPPORTS_ICON:
-    LOGGER.warning(
-        "Installed pyrogram does not support 'icon_custom_emoji_id'. "
-        "Custom emoji icons won't show."
+
+
+async def edit_start_msg(cq, text: str, markup, photo: str = None):
+    """Start message text ho ya photo, dono me edit chal jaye."""
+    if cq.message.photo:
+        return await cq.edit_message_caption(caption=text, reply_markup=markup)
+    kwargs = start_msg_kwargs(text, photo or random.choice(shivi_PIC))
+    try:
+        await cq.edit_message_text(reply_markup=markup, **kwargs)
+    except TypeError:
+        await cq.edit_message_text(text=text, reply_markup=markup)
+
+
+def _help_markup(_):
+    """Help panel keyboard (help_pannel pehle se InlineKeyboardMarkup return karta hai)."""
+    try:
+        return help_pannel(_, True)
+    except TypeError:
+        return help_pannel(_)
+
+
+async def _send_help_photo(chat_id, _):
+    """Help photo + panel bhejta hai. Fail ho to error print karke text bhejta hai."""
+    caption = _["help_1"].format(config.SUPPORT_CHAT)
+    try:
+        return await app.send_photo(
+            chat_id=chat_id,
+            photo=random.choice(shivi_PIC),
+            caption=caption,
+            reply_markup=_help_markup(_),
+        )
+    except Exception as e:
+        print(f"[help] failed ({type(e).__name__}: {e})")
+        traceback.print_exc()
+        return await app.send_message(chat_id, caption)
+
+
+# ======================================================
+# 📖 HELP (photo ke saath)
+# group=-1 => ye handlers help plugin se pehle chalte hain
+# ======================================================
+
+@app.on_message(
+    filters.command(["help"]) & filters.private & ~BANNED_USERS,
+    group=-1,
+)
+@LanguageStart
+async def help_pm(client, message: Message, _):
+    try:
+        await message.delete()
+    except Exception:
+        pass
+
+    await _send_help_photo(message.chat.id, _)
+    message.stop_propagation()
+
+
+@app.on_callback_query(
+    filters.regex("^settings_back_helper$") & ~BANNED_USERS,
+    group=-1,
+)
+async def help_open_cb(client, CallbackQuery):
+    try:
+        await CallbackQuery.answer()
+    except Exception:
+        pass
+
+    _ = get_string(await get_lang(CallbackQuery.message.chat.id))
+
+    # text message ko photo me edit nahi kar sakte, isliye delete + photo send
+    try:
+        await CallbackQuery.message.delete()
+    except Exception:
+        pass
+
+    await _send_help_photo(CallbackQuery.message.chat.id, _)
+    CallbackQuery.stop_propagation()
+
+
+@app.on_message(filters.command(["start"]) & filters.private & ~BANNED_USERS)
+@LanguageStart
+async def start_pm(client, message: Message, _):
+    await add_served_user(message.from_user.id)
+
+    try:
+        await message.delete()
+    except:
+        pass
+
+    if len(message.text.split()) > 1:
+        name = message.text.split(None, 1)[1]
+
+        if name[0:4] == "help":
+            keyboard = help_pannel(_)
+
+            return await message.reply_photo(
+                random.choice(shivi_PIC),
+                caption=_["help_1"].format(config.SUPPORT_CHAT),
+                reply_markup=keyboard,
+            )
+
+        if name[0:3] == "sud":
+            await sudoers_list(
+                client=client,
+                message=message,
+                _=_,
+            )
+
+            if await is_on_off(2):
+                return await app.send_message(
+                    chat_id=config.LOGGER_ID,
+                    text=(
+                        f"✦ {message.from_user.mention} "
+                        f"ᴊᴜsᴛ sᴛᴧʀᴛєᴅ ᴛʜє ʙᴏᴛ ᴛᴏ ᴄʜєᴄᴋ "
+                        f"<b>𝐒꯭ᴜ꯭ᴅ꯭ᴏ꯭ʟ꯭ɪ꯭s꯭ᴛ</b>.\n\n"
+
+                        f"<b>✦ 𝐔꯭s꯭є꯭ʀ ꯭༭꯭ 𝐈꯭𝐃 ➠</b> "
+                        f"<code>{message.from_user.id}</code>\n"
+
+                        f"<b>✦ 𝐔꯭s꯭є꯭ʀ꯭η꯭ᴧ꯭ϻ꯭є ➠</b> "
+                        f"@{message.from_user.username}"
+                    ),
+                )
+
+            return
+
+        if name[0:3] == "inf":
+            m = await message.reply_text("🔎")
+
+            query = (str(name)).replace("info_", "", 1)
+            query = f"https://www.youtube.com/watch?v={query}"
+
+            results = VideosSearch(query, limit=1)
+
+            for result in (await results.next())["result"]:
+                title = result["title"]
+                duration = result["duration"]
+                views = result["viewCount"]["short"]
+                thumbnail = result["thumbnails"][0]["url"].split("?")[0]
+                channellink = result["channel"]["link"]
+                channel = result["channel"]["name"]
+                link = result["link"]
+                published = result["publishedTime"]
+
+            searched_text = _["start_6"].format(
+                title,
+                duration,
+                views,
+                published,
+                channellink,
+                channel,
+                app.mention,
+            )
+
+            key = InlineKeyboardMarkup(
+                [
+                    [
+                        InlineKeyboardButton(
+                            text=_["S_B_8"],
+                            url=link,
+                            style=enums.ButtonStyle.PRIMARY,
+                        ),
+                        InlineKeyboardButton(
+                            text=_["S_B_9"],
+                            url=config.SUPPORT_CHAT,
+                            style=enums.ButtonStyle.SUCCESS,
+                        ),
+                    ],
+                ]
+            )
+
+            await m.delete()
+
+            await app.send_photo(
+                chat_id=message.chat.id,
+                photo=thumbnail,
+                caption=searched_text,
+                reply_markup=key,
+            )
+
+            if await is_on_off(2):
+                return await app.send_message(
+                    chat_id=config.LOGGER_ID,
+                    text=(
+                        f"✦ {message.from_user.mention} "
+                        f"ᴊᴜsᴛ sᴛᴧʀᴛєᴅ ᴛʜє ʙᴏᴛ ᴛᴏ ᴄʜєᴄᴋ "
+                        f"<b>𝐓꯭ʀ꯭ᴧ꯭ᴄ꯭ᴋ ꯭༭꯭ 𝐈꯭η꯭ғ꯭ᴏ꯭ʀ꯭ϻ꯭ᴧ꯭ᴛ꯭ɪ꯭ᴏ꯭η</b>.\n\n"
+
+                        f"✦ <b>𝐔꯭s꯭є꯭ʀ ꯭༭꯭ 𝐈꯭𝐃 ➠</b> "
+                        f"<code>{message.from_user.id}</code>\n"
+
+                        f"✦ <b>𝐔꯭s꯭є꯭ʀ꯭η꯭ᴧ꯭ϻ꯭є ➠</b> "
+                        f"@{message.from_user.username}"
+                    ),
+                )
+
+    else:
+        await send_all_photos(message.chat.id)
+
+        out = private_panel(_)
+
+        msg_args = start_msg_kwargs(
+            _["start_2"].format(
+                message.from_user.mention,
+                app.mention,
+            ),
+            random.choice(shivi_PIC),
+        )
+        msg_args["reply_markup"] = InlineKeyboardMarkup(out)
+        await message.reply_text(**msg_args)
+
+        if await is_on_off(2):
+            return await app.send_message(
+                chat_id=config.LOGGER_ID,
+                text=(
+                    f"{message.from_user.mention} "
+                    f"ᴊᴜsᴛ sᴛᴧʀᴛєᴅ ᴛʜє ʙᴏᴛ.\n\n"
+
+                    f"<b>ᴜsєʀ ɪᴅ :</b> "
+                    f"<code>{message.from_user.id}</code>\n"
+
+                    f"<b>ᴜsєʀηᴧϻє :</b> "
+                    f"@{message.from_user.username}"
+                ),
+            )
+
+
+# ======================================================
+# 🆘 SUPPORT INFO  (Support button → info + Support/Updates + Back)
+# ======================================================
+
+SUPPORT_INFO_TEXT = (
+    "✨ <b><a href='{chat}'>{bot}</a> sᴜᴘᴘᴏʀᴛ ɪηғᴏʀϻᴧᴛɪᴏη</b>\n\n"
+    "❏ ɪғ ʏᴏᴜ ʜᴧᴠє ᴧηʏ ɪssᴜєs, ʙᴜɢs ᴏʀ ηєєᴅ ʜєʟᴘ ᴜsɪηɢ ᴛʜє ʙᴏᴛ, "
+    "ᴊᴏɪη ᴏᴜʀ sᴜᴘᴘᴏʀᴛ ᴄʜᴧᴛ.\n\n"
+    "📢 ᴊᴏɪη ᴏᴜʀ ᴏғғɪᴄɪᴧʟ ᴄʜᴧηηєʟ ᴛᴏ ɢєᴛ ʟᴧᴛєsᴛ ᴜᴘᴅᴧᴛєs ᴧηᴅ ηєᴡs.\n\n"
+    "❖ ᴄʟɪᴄᴋ ᴛʜє ʙᴜᴛᴛᴏηs ʙєʟᴏᴡ ᴛᴏ ᴊᴏɪη sᴜᴘᴘᴏʀᴛ ᴄʜᴧᴛ ᴧηᴅ ᴄʜᴧηηєʟ"
+)
+
+
+@app.on_callback_query(filters.regex("^support_info$") & ~BANNED_USERS)
+async def support_info_cb(client, CallbackQuery):
+    try:
+        await CallbackQuery.answer()
+    except Exception:
+        pass
+
+    _ = get_string(await get_lang(CallbackQuery.message.chat.id))
+
+    await edit_start_msg(
+        CallbackQuery,
+        SUPPORT_INFO_TEXT.format(chat=config.SUPPORT_CHAT, bot=app.mention),
+        InlineKeyboardMarkup(support_info_panel(_)),
     )
 
-# primary = blue, success = green, danger = red
-_COLORS = ["primary", "success", "danger"]
+
+@app.on_callback_query(filters.regex("^back_to_start$") & ~BANNED_USERS)
+async def back_to_start_cb(client, CallbackQuery):
+    try:
+        await CallbackQuery.answer()
+    except Exception:
+        pass
+
+    _ = get_string(await get_lang(CallbackQuery.message.chat.id))
+
+    await edit_start_msg(
+        CallbackQuery,
+        _["start_2"].format(CallbackQuery.from_user.mention, app.mention),
+        InlineKeyboardMarkup(private_panel(_)),
+    )
 
 
-def _btn(
-    text: str,
-    icon_custom_emoji_id: str = None,
-    style: str = None,
-    **kwargs,
-) -> InlineKeyboardButton:
-    """Create an InlineKeyboardButton with custom emoji + colour support.
+# ======================================================
+# 📩 JOIN REQUEST → PRIVATE WELCOME
+# ======================================================
 
-    style can be: "primary" (blue), "success" (green),
-    "danger" (red) or "random".
-    """
-    if style == "random":
-        style = random.choice(_COLORS)
+@app.on_chat_join_request()
+async def join_request_welcome(
+    client,
+    request: ChatJoinRequest,
+):
+    user = request.from_user
 
-    extra = {}
-    if icon_custom_emoji_id and _SUPPORTS_ICON:
-        extra["icon_custom_emoji_id"] = str(icon_custom_emoji_id)
-    if style and _SUPPORTS_STYLE:
-        extra["style"] = style
+    if not user:
+        return
 
-    return InlineKeyboardButton(text=text, **extra, **kwargs)
+    try:
+        language = await get_lang(request.chat.id)
+        _ = get_string(language)
 
+        user_chat_id = (
+            getattr(request, "user_chat_id", None)
+            or user.id
+        )
 
-# ===========================================================
-# START PANEL
-# ===========================================================
+        group_title = request.chat.title or "ᴛʜɪs ɢʀᴏᴜᴘ"
 
-def start_panel(_):
+        caption = (
+    f"<b>❏ ˹ᴡєʟᴄᴏϻє, {user.mention} 🇮🇳˼</b>\n\n"
+    f"˹ʏᴏᴜʀ ʀєǫᴜєsᴛ ᴛᴏ ᴊᴏɪη "
+    f"<b>{group_title}</b> ʜᴧs ʙєєη ʀєᴄєɪᴠєᴅ˼ ✅\n\n"
+    f"˹єηᴊσʏ ᴜηʟɪϻɪᴛєᴅ ϻᴜsɪᴄ ᴧηᴅ ᴠɪʙєs˼ 🎧\n\n"
+    f"❏ ʜɪɢʜ ǫᴜᴧʟɪᴛʏ ϻᴜsɪᴄ 🎶\n"
+    f"❏ ғᴧsᴛ & sϻᴏᴏᴛʜ ᴘʟᴧʏʙᴧᴄᴋ ♡\n"
+    f"❏ sᴛᴧʙʟє ϻᴜsɪᴄ єxᴘєʀɪєηᴄє ✨\n\n"
+    f"˹ᴜsє /start ᴛᴏ ʙєɢɪη˼"
+        )
 
-    buttons = [
-        [
-            _btn(
-                text=f"{_['S_B_1']}",
-                url=f"https://t.me/{app.username}?startgroup=true",
-                icon_custom_emoji_id="6285259654977036895",
-                style="primary",
-            ),
-            _btn(
-                text=f"{_['S_B_2']}",
-                url=config.SUPPORT_CHAT,
-                icon_custom_emoji_id="6280582160713786149",
-                style="success",
-            ),
-        ],
-    ]
+        keyboard = InlineKeyboardMarkup(
+            [
+                [
+                    InlineKeyboardButton(
+                        text=_["S_B_14"],
+                        callback_data="abot_cb",
+                        style=enums.ButtonStyle.PRIMARY,
+                    )
+                ],
+                [
+                    InlineKeyboardButton(
+                        text=_["S_B_6"],
+                        url=config.SUPPORT_CHANNEL,
+                        style=enums.ButtonStyle.SUCCESS,
+                    ),
+                    InlineKeyboardButton(
+                        text=_["S_B_9"],
+                        url=config.SUPPORT_CHAT,
+                        style=enums.ButtonStyle.SUCCESS,
+                    ),
+                ],
+            ]
+        )
 
-    return buttons
+        await app.send_photo(
+            chat_id=user_chat_id,
+            photo=random.choice(shivi_PIC),
+            has_spoiler=True,
+            caption=caption,
+            reply_markup=keyboard,
+        )
 
-
-# ===========================================================
-# PRIVATE PANEL
-# ===========================================================
-
-def private_panel(_):
-
-    buttons = [
-        [
-            _btn(
-                text="✙ ʌᴅᴅ ϻє ɪη ʏσυʀ ɢʀσυᴘ ✙",
-                url=f"https://t.me/{app.username}?startgroup=true",
-                icon_custom_emoji_id="6285259654977036895",
-                style="primary",
-            )
-        ],
-        [
-            _btn(
-                text="˹ ❍ᴡηєʀ ˼",
-                user_id=config.OWNER_ID,
-                icon_custom_emoji_id="6280798188978840619",
-                style="success",
-            ),
-            _btn(
-                text="˹ sυᴘᴘσʀᴛ ˼",
-                callback_data="support_info",
-                icon_custom_emoji_id="6278234608899204440",
-                style="success",
-            ),
-        ],
-        [
-            _btn(
-                text="˹ ʜєʟᴘ ᴧηᴅ ᴄσϻϻᴧηᴅs ˼",
-                callback_data="settings_back_helper",
-                icon_custom_emoji_id="6282902589809894216",
-                style="primary",
-            )
-        ],
-    ]
-
-    return buttons
+    except Exception as ex:
+        print(f"[JOIN REQUEST] {ex}")
 
 
-# ===========================================================
-# SUPPORT INFO PANEL (Support + Updates + Back)
-# ===========================================================
+@app.on_message(
+    filters.command(["start"])
+    & filters.group
+    & ~BANNED_USERS
+)
+@LanguageStart
+async def start_gp(client, message: Message, _):
+    out = start_panel(_)
 
-def support_info_panel(_):
+    uptime = int(time.time() - _boot_)
 
-    buttons = [
-        [
-            _btn(
-                text="˹ sυᴘᴘσʀᴛ ˼",
-                url=config.SUPPORT_CHAT,
-                icon_custom_emoji_id="6278234608899204440",
-                style="primary",
-            ),
-            _btn(
-                text="˹ υᴘᴅᴧᴛєs ˼",
-                url=config.SUPPORT_CHANNEL,
-                icon_custom_emoji_id="6280582160713786149",
-                style="success",
-            ),
-        ],
-        [
-            _btn(
-                text="⌯ ʙᴧᴄᴋ ⌯",
-                callback_data="back_to_start",
-                style="danger",
-            )
-        ],
-    ]
+    await send_all_photos(message.chat.id)
 
-    return buttons
+    await message.reply_photo(
+        random.choice(shivi_PIC),
+        has_spoiler=True,
+        caption=_["start_1"].format(
+            app.mention,
+            get_readable_time(uptime),
+        ),
+        reply_markup=InlineKeyboardMarkup(out),
+    )
+
+    return await add_served_chat(message.chat.id)
 
 
-# ===========================================================
-# ©️ 2025-26 All Rights Reserved by Purvi Bots (Im-Notcoder)
+@app.on_message(filters.new_chat_members, group=-1)
+async def welcome(client, message: Message):
+    for member in message.new_chat_members:
+        try:
+            language = await get_lang(message.chat.id)
+            _ = get_string(language)
+
+            if await is_banned_user(member.id):
+                try:
+                    await message.chat.ban_member(member.id)
+                except:
+                    pass
+
+            if member.id == app.id:
+
+                if message.chat.type != ChatType.SUPERGROUP:
+                    await message.reply_text(_["start_4"])
+                    return await app.leave_chat(
+                        message.chat.id
+                    )
+
+                if message.chat.id in await blacklisted_chats():
+                    await message.reply_text(
+                        _["start_5"].format(
+                            app.mention,
+                            f"https://t.me/{app.username}?start=sudolist",
+                            config.SUPPORT_CHAT,
+                        ),
+                        disable_web_page_preview=True,
+                    )
+
+                    return await app.leave_chat(
+                        message.chat.id
+                    )
+
+                out = start_panel(_)
+
+                await message.reply_text(
+                    text=_["start_3"].format(
+                        message.from_user.mention,
+                        app.mention,
+                        message.chat.title,
+                        app.mention,
+                    ),
+                    reply_markup=InlineKeyboardMarkup(out),
+                )
+
+                await add_served_chat(
+                    message.chat.id
+                )
+
+                await message.stop_propagation()
+
+        except Exception as ex:
+            print(ex)
+
+
+# ======================================================
+# ©️ 2025-26 All Rights Reserved by Purvi Bots (Im-Notcoder) 😎
 #
 # 🧑‍💻 Developer : t.me/TheSigmaCoder
-# 🔗 Source link : GitHub.com/Im-Notcoder/Shivi-V2
+# 🔗 Source link : GitHub.com/Im-Notcoder/Purvi-V3
 # 📢 Telegram channel : t.me/Purvi_Bots
-# ===========================================================
+# ======================================================
