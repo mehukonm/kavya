@@ -167,7 +167,14 @@ def PlayWrapper(command):
                         _["str_1"]
                     )
 
-                buttons = botplaylist_markup(_)
+                # Upar "Add me" button, neeche purane Support / Close
+                add_row = [
+                    InlineKeyboardButton(
+                        text=_["S_B_3"],
+                        url=f"https://t.me/{app.username}?startgroup=true",
+                    )
+                ]
+                buttons = [add_row] + list(botplaylist_markup(_))
 
                 return await message.reply_photo(
                     photo=PLAYLIST_IMG_URL,
