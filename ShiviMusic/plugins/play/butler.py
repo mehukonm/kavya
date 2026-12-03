@@ -1,3 +1,7 @@
+# ===========================================================
+# 🎩 AI MUSIC BUTLER
+#
+#   Love songs play karo        (group me normal text, command nahi chahiye)
 #   sad gaane chalao
 #   play party songs
 #   bhajan laga do
@@ -6,6 +10,7 @@
 #
 # Moods : sad 😢 | romantic 🌹 | love ❤️ | party 🎉 | bhakti 🙏 | bhojpuri 🎤
 #         sadabahar 📻 | haryanvi 🔥 | harendra nagar 🎙
+#         hip hop 🧢 | lofi 🎧
 #
 # NEW:
 #   * Country filter  -> 10 other countries ke songs skip (BLOCKED_COUNTRIES)
@@ -72,7 +77,7 @@ _PLAY_WORDS = (
 # "gaane / songs" jaisa music word
 _MUSIC_WORDS = (
     "song", "songs", "gana", "gaana", "gane", "gaane", "geet", "music", "playlist",
-    "bhajan", "bhajans", "aarti", "track", "tracks", "ragni", "ragini", "rasiya",
+    "bhajan", "bhajans", "aarti", "track", "tracks", "ragni", "ragini", "rasiya", "lofi", "lo-fi", "lo fi", "rap",
     "गाना", "गाने", "गीत", "संगीत", "म्यूजिक", "सॉन्ग", "सॉन्ग्स", "भजन", "आरती", "रागनी", "रसिया",
 )
 
@@ -142,6 +147,8 @@ def _usage_text() -> str:
         "<code>purane gaane chalao</code>\n"
         "<code>haryanvi songs bajao</code>\n"
         "<code>harendra nagar songs play karo</code>\n"
+        "<code>hip hop songs bajao</code>\n"
+        "<code>lofi chalao</code>\n"
         "<code>/kirti sad songs</code>\n<code>kirti sad songs</code>\n\n"
         f"<b>ᴍᴏᴏᴅs :</b> {moods}"
     )
