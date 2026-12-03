@@ -1,3 +1,5 @@
+import html
+
 from pyrogram.enums import ParseMode
 from pyrogram.types import (
     InlineKeyboardButton,
@@ -7,16 +9,26 @@ from pyrogram.types import (
     Message,
 )
 
+import config
 from ShiviMusic import app
 
-# Native coloured button (blue). Purana pyrogram/kurigram ho to
+# Native coloured button. Purana pyrogram/kurigram ho to
 # automatic plain button use hoga -> bot crash nahi hoga.
 try:
     from pyrogram.enums import ButtonStyle
 
     _BLUE = ButtonStyle.PRIMARY
+    _GREEN = ButtonStyle.SUCCESS
 except Exception:
-    _BLUE = None
+    _BLUE = _GREEN = None
+
+
+# Support group ka link config.py se aayega
+SUPPORT_URL = (
+    getattr(config, "SUPPORT_CHAT", None)
+    or getattr(config, "SUPPORT_GROUP", None)
+    or "https://t.me/kirti_bots"
+)
 
 
 # ==========================================================
@@ -24,16 +36,32 @@ except Exception:
 # ==========================================================
 
 ADD_ME_PROMO_TEXT = (
-    "❖ <a href=\"https://t.me/{username}\">˹{name}˼ ♪</a> — "
+    "❖ <a href=\"https://t.me/{username}\">{name} ♪</a> — "
     "<b>ʏᴏᴜʀ ᴘʀєᴍɪᴜᴍ ᴍᴜꜱɪᴄ ꜱᴛʀєᴀᴍєʀ ʙᴏᴛ 🍂</b>\n\n"
 
     "<blockquote>"
     "<b>▸ ꜰᴀꜱᴛ  • ʟᴀɢ  ꜰʀєє  • ɴᴏ  ᴀᴅꜱ 🍂</b>\n"
-    "<b>▸ ᴀᴜᴛᴏ-ᴘʟᴀʏ  • ᴀᴜᴅɪᴏ  • ᴠɪᴅєᴏ 🎥</b>"
+    "<b>▸ ᴀᴜᴛᴏ-ᴘʟᴀʏ  • ᴀᴜᴅɪᴏ  • ᴠɪᴅєᴏ 🎥</b>\n"
+    "<b>▸ ʜᴅ ꜱᴏᴜɴᴅ  • 24/7 ꜱᴛᴀʙʟє ᴘʟᴀʏʙᴀᴄᴋ 🎧</b>"
+    "</blockquote>\n\n"
+
+    "<blockquote>"
+    "<b>✦ ꜰєᴀᴛᴜʀєꜱ</b>\n"
+    "<b>▸ ᴍᴏᴏᴅ ꜱᴏɴɢꜱ : ꜱᴀᴅ, ʟᴏᴠє, ᴘᴀʀᴛʏ, ʙʜᴀᴋᴛɪ 🎭</b>\n"
+    "<b>▸ ʙʜᴏᴊᴘᴜʀɪ, ʜᴀʀʏᴀɴᴠɪ, ʜɪᴘ ʜᴏᴘ, ʟᴏꜰɪ 🔥</b>\n"
+    "<b>▸ ᴀɪ ᴍᴜꜱɪᴄ ʙᴜᴛʟєʀ ꜱє ᴀᴜᴛᴏ ᴘʟᴀʏʟɪꜱᴛ 🎩</b>\n"
+    "<b>▸ Qᴜєᴜє, ꜱᴋɪᴘ, ꜱєєᴋ ᴀᴜʀ ʟᴏᴏᴘ ᴄᴏɴᴛʀᴏʟ ⚡</b>"
+    "</blockquote>\n\n"
+
+    "<blockquote>"
+    "<b>✦ ᴋᴀɪꜱє ᴜꜱє ᴋᴀʀєɪɴ</b>\n"
+    "<b>1. ʙᴏᴛ ᴋᴏ ɢʀᴏᴜᴘ ᴍєɪɴ ᴀᴅᴅ ᴋᴀʀᴏ</b>\n"
+    "<b>2. ᴀᴅᴍɪɴ ʙᴀɴᴀᴏ ᴀᴜʀ ᴠᴏɪᴄє ᴄʜᴀᴛ ᴏɴ ᴋᴀʀᴏ</b>\n"
+    "<b>3.</b> <code>/play</code> <b>ꜱᴏɴɢ ɴᴀᴍє ʟɪᴋʜᴏ</b>"
     "</blockquote>\n\n"
 
     "<b>◼️ ᴀᴅᴅ</b> "
-    "<a href=\"https://t.me/{username}\">˹{name}˼ ♪</a> "
+    "<a href=\"https://t.me/{username}\">{name} ♪</a> "
     "<b>ᴛᴏ ʏᴏᴜʀ ɢʀᴏᴜᴘ  & єɴᴊᴏʏ ʜɪɢʜ ǫᴜᴀʟɪᴛʏ ꜱᴏɴɢ ❄️</b>"
 )
 
@@ -42,20 +70,31 @@ ADD_ME_PROMO_TEXT = (
 # ʙᴜᴛᴛᴏɴꜱ
 # ==========================================================
 
-def _add_me_button(username: str) -> InlineKeyboardButton:
-    text = "✙ ᴀᴅᴅ ᴍє ɪɴ ʏᴏᴜʀ ɢʀᴏᴜᴘ ✙"
-    url = f"https://t.me/{username}?startgroup=true"
-
-    if _BLUE is not None:
+def _button(text: str, url: str, style=None) -> InlineKeyboardButton:
+    if style is not None:
         try:
-            return InlineKeyboardButton(text=text, url=url, style=_BLUE)
+            return InlineKeyboardButton(text=text, url=url, style=style)
         except TypeError:  # style support nahi -> plain button
             pass
     return InlineKeyboardButton(text=text, url=url)
 
 
 def _add_me_markup(username: str):
-    return InlineKeyboardMarkup([[_add_me_button(username)]])
+    return InlineKeyboardMarkup(
+        [
+            [
+                _button(
+                    "✙ ᴀᴅᴅ ᴍє ɪɴ ʏᴏᴜʀ ɢʀᴏᴜᴘ ✙",
+                    f"https://t.me/{username}?startgroup=true",
+                    _GREEN,
+                )
+            ],
+            [
+                _button("• ʜєʟᴘ •", f"https://t.me/{username}?start=help", _BLUE),
+                _button("• ꜱᴜᴘᴘᴏʀᴛ •", SUPPORT_URL, _BLUE),
+            ],
+        ]
+    )
 
 
 # ==========================================================
@@ -91,7 +130,7 @@ async def guest_username_mention(_, message: Message):
             return
 
         promo_text = ADD_ME_PROMO_TEXT.format(
-            name=name,
+            name=html.escape(name),
             username=username,
         )
 
