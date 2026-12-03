@@ -1,16 +1,3 @@
-# -----------------------------------------------
-# 🔸 shiviMusic Project
-# 🔹 Developed & Maintained by: Badanm xd(https://github.com/kirtibots)
-# 📅 Copyright © 2022 – All Rights Reserved
-#
-# 📖 License:
-# This source code is open for educational and non-commercial use ONLY.
-# You are required to retain this credit in all copies or substantial portions of this file.
-# Commercial use, redistribution, or removal of this notice is strictly prohibited
-# without prior written permission from the author.
-#
-# ❤️ Made with dedication and love by annu_updates
-# -----------------------------------------------
 import asyncio
 import os
 from datetime import datetime, timedelta
@@ -21,7 +8,7 @@ from pyrogram.types import InlineKeyboardMarkup
 from pytgcalls import PyTgCalls, exceptions, types
 try:
     from pytgcalls.pytgcalls_session import PyTgCallsSession
-except Exception:  # py-tgcalls 3.x me module na ho to bot band na ho
+except Exception:
     PyTgCallsSession = None
 import config
 from ShiviMusic.utils.formatters import stream_type_text
@@ -53,10 +40,17 @@ from strings import get_string
 autoend = {}
 counter = {}
 
+
 async def _clear_(chat_id: int):
     db[chat_id] = []
+    try:
+        from ShiviMusic.plugins.play.mood import _stop_watcher
+        _stop_watcher(chat_id)
+    except Exception:
+        pass
     await remove_active_video_chat(chat_id)
     await remove_active_chat(chat_id)
+
 
 class Call(PyTgCalls):
     def __init__(self):
@@ -274,7 +268,6 @@ class Call(PyTgCalls):
             ffmpeg=ffmpeg,
         )
         await self._play_on_assistant(assistant, chat_id, stream)
-
     async def autoplay_start(
         self,
         chat_id: int,
@@ -284,21 +277,42 @@ class Call(PyTgCalls):
         client: PyTgCalls = None,
     ) -> bool:
         """
-        Called whenever the queue runs dry. Picks a random, not-recently-played
-        related track based on the last played song's title and starts it
-        instead of leaving the call. Returns True on success, False if
-        autoplay could not find/play anything (caller should fall back to
-        the normal "queue ended" behaviour).
+        Called whenever the queue runs dry. If a Mood Radio is active for this
+        chat, fetches the next song from that mood; otherwise uses normal autoplay.
         """
         if seed_vidid:
             remember_played(chat_id, seed_vidid)
 
+        # Check if Mood Radio is active for this chat
+        mood_key = None
+        mood_label = None
+        mood_emoji = "🎭"
+        try:
+            from ShiviMusic.plugins.play.mood import (
+                MOODS,
+                _ACTIVE_MOOD,
+                _mark_seen,
+                fetch_mood_tracks,
+            )
+            mood_key = _ACTIVE_MOOD.get(chat_id)
+            if mood_key and mood_key in MOODS:
+                mood_label = MOODS[mood_key]["label"]
+                mood_emoji = MOODS[mood_key]["emoji"]
+            else:
+                mood_key = None
+        except Exception:
+            mood_key = None
+
+        req_by = f"Mood - {mood_label}" if mood_key else "ᴧᴜᴛσᴘʟᴧʏ ση 🥀"
+        fetch_text = (
+            f"{mood_emoji} ᴍᴏᴏᴅ ({mood_label})\n\nꜰᴇᴛᴄʜɪɴɢ ɴᴇxᴛ sᴏɴɢ..."
+            if mood_key
+            else "🔁 ᴀᴜᴛᴏᴘʟᴀʏ\n\nꜰᴇᴛᴄʜɪɴɢ ɴᴇxᴛ sᴏɴɢ..."
+        )
+
         status_msg = None
         try:
-            status_msg = await app.send_message(
-                original_chat_id,
-                "🔁 ᴀᴜᴛᴏᴘʟᴀʏ\n\nꜰᴇᴛᴄʜɪɴɢ ɴᴇxᴛ sᴏɴɢ...",
-            )
+            status_msg = await app.send_message(original_chat_id, fetch_text)
         except Exception:
             status_msg = None
 
@@ -310,7 +324,18 @@ class Call(PyTgCalls):
                     pass
             return False
 
-        track = await fetch_autoplay_track(chat_id, seed_title, seed_vidid)
+        track = None
+        if mood_key:
+            try:
+                tracks = await fetch_mood_tracks(chat_id, mood_key, count=1)
+                if tracks:
+                    _mark_seen(chat_id, mood_key, tracks)
+                    track = tracks[0]
+            except Exception:
+                track = None
+        else:
+            track = await fetch_autoplay_track(chat_id, seed_title, seed_vidid)
+
         if not track:
             return await _fail()
 
@@ -336,17 +361,13 @@ class Call(PyTgCalls):
             file_path if direct else f"vid_{track['vidid']}",
             title,
             duration_min,
-            "ᴧᴜᴛσᴘʟᴧʏ ση 🥀",
+            req_by,
             track["vidid"],
             1,
             "audio",
             forceplay=True,
         )
 
-        # Initialize the same runtime fields used by callbacks/timer.
-        # NOTE: "seconds" must stay as the song duration that put_queue() already
-        # stored. Resetting it to 0 made the live progress timer skip autoplay
-        # songs (it ignores anything with duration <= 0), so no bar was shown.
         if db.get(chat_id):
             db[chat_id][0]["played"] = 0
             db[chat_id][0]["speed"] = 1.0
@@ -363,7 +384,6 @@ class Call(PyTgCalls):
 
         try:
             img = await gen_thumb(track["vidid"])
-            # show the progress-bar row right away (timer keeps updating it)
             button = stream_markup_timer(_, chat_id, "0:00", duration_min)
             run = await app.send_photo(
                 chat_id=original_chat_id,
@@ -372,7 +392,7 @@ class Call(PyTgCalls):
                     f"https://t.me/{app.username}?start=info_{track['vidid']}",
                     title[:23],
                     duration_min,
-                    "ᴧᴜᴛσᴘʟᴧʏ ση 🥀",
+                    req_by,
                     stream_type_text("audio"),
                 ),
                 reply_markup=InlineKeyboardMarkup(button),
@@ -450,7 +470,14 @@ class Call(PyTgCalls):
                 await set_loop(chat_id, loop)
             await auto_clean(popped)
             if not check:
-                if popped and await is_autoplay_on(chat_id):
+                mood_active = False
+                try:
+                    from ShiviMusic.plugins.play.mood import _ACTIVE_MOOD
+                    mood_active = bool(_ACTIVE_MOOD.get(chat_id))
+                except Exception:
+                    mood_active = False
+
+                if popped and (mood_active or await is_autoplay_on(chat_id)):
                     started = await self.autoplay_start(
                         chat_id,
                         popped.get("chat_id", chat_id),
@@ -461,7 +488,6 @@ class Call(PyTgCalls):
                     if started:
                         return
                 if popped:
-                    # queue khatam: recommendations bhejo (background me, leave_call block na ho)
                     asyncio.create_task(
                         send_recommendations(
                             app, popped.get("chat_id", chat_id), popped
@@ -476,7 +502,6 @@ class Call(PyTgCalls):
             except Exception:
                 return
         queued = check[0]["file"]
-        # Song ab play hone wala hai -> uska "Added to queue" message delete karo
         _qm = check[0].pop("queue_msg", None)
         if _qm:
             try:
@@ -680,6 +705,7 @@ class Call(PyTgCalls):
         ]:
             if not string:
                 continue
+
             @client.on_update()
             async def _update_handler(_, update: types.Update, _client=client):
                 if isinstance(update, types.StreamEnded):
@@ -692,5 +718,6 @@ class Call(PyTgCalls):
                         types.ChatUpdate.Status.CLOSED_VOICE_CHAT,
                     ]:
                         await self.stop_stream(update.chat_id)
+
 
 Shivi = Call()
