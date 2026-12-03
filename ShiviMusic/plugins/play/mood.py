@@ -1,14 +1,5 @@
 # ===========================================================
-# 🎭 MUSIC MOOD RADIO (AUTOPLAY STYLE)
-#
-# Categories : Sad 😢 | Romantic 🌹 | Love ❤️ | Party 🎉 | Bhakti 🙏 |
-#              Bhojpuri 🎤 | Sadabahar 📻 | Haryanvi 🔥 |
-#              Harendra Nagar 🎙 | Hip Hop 🧢 | Lofi 🎧
-#
-#   /mood               -> open mood selection panel
-#   /mood sad           -> directly start Sad mood radio
-#   /mood feeling sad   -> detect mood from text and start playing
-#   /moodstop           -> stop mood auto-queue
+# 🎭 MUSIC MOOD RADIO (FAST AUTOPLAY STYLE)
 # ===========================================================
 
 import asyncio
@@ -22,7 +13,6 @@ from pyrogram.types import InlineKeyboardMarkup
 
 import config
 from ShiviMusic import app
-from ShiviMusic.misc import db
 from ShiviMusic.plugins.play.recommend import _play_vidid
 from ShiviMusic.utils.formatters import time_to_seconds
 from ShiviMusic.utils.recommend import (
@@ -36,10 +26,9 @@ from config import BANNED_USERS
 
 MIN_SEC = 60  # skip shorts/reels under 1 minute
 _SEEN_LIMIT = 200
-_WATCH_INTERVAL = 8  # seconds
 
 # ---------------------------------------------------------------
-# Mood data: label, emoji, YouTube search queries, detection keywords
+# Mood data: label, emoji, YouTube search queries, keywords
 # ---------------------------------------------------------------
 MOODS = {
     "sad": {
@@ -256,16 +245,16 @@ _DETECT_ORDER = (
     "sadabahar", "bhakti", "party", "sad", "romantic", "love",
 )
 # ---------------------------------------------------------------
-# State & Helpers
+# State & Fast Cache Helpers
 # ---------------------------------------------------------------
 _SEEN: dict = {}          # (chat_id, mood) -> [vidid, ...]
+_MOOD_POOL: dict = {}     # (chat_id, mood) -> [track, ...]  (instant next song)
 _LOCKS: dict = {}         # chat_id -> asyncio.Lock
 _ACTIVE_MOOD: dict = {}   # chat_id -> mood key
-_WATCHERS: dict = {}      # chat_id -> asyncio.Task
 
 
 class _FakeCQ:
-    """Wraps a Message like a CallbackQuery so _play_vidid works from commands and background tasks."""
+    """Wraps a Message like a CallbackQuery so _play_vidid works from commands."""
 
     def __init__(self, message, from_user=None):
         self.message = message
@@ -317,67 +306,40 @@ def _duration_ok(track: dict, max_min: int) -> bool:
     return sec <= getattr(config, "DURATION_LIMIT", 10**9)
 
 
-async def fetch_mood_tracks(chat_id: int, key: str, count: int = 2) -> list:
-    data = MOODS[key]
-    queries = random.sample(data["queries"], k=min(3, len(data["queries"])))
-    pool = await _search_many(queries, None)
-    pool = [t for t in pool if _duration_ok(t, data["max_min"])]
-    pool = _unique_songs(pool)
-
-    seen = set(_seen(chat_id, key))
-    fresh = [t for t in pool if t["vidid"] not in seen]
-    if len(fresh) < count:
-        _SEEN.pop((chat_id, key), None)
-        fresh = pool
-    head = fresh[: max(count * 4, 10)]
-    random.shuffle(head)
-    return head[:count]
-
-
 def _stop_watcher(chat_id: int):
+    """Clears active mood for this chat (called by call.py on stop/clear)."""
     _ACTIVE_MOOD.pop(chat_id, None)
-    task = _WATCHERS.pop(chat_id, None)
-    if task and not task.done():
-        task.cancel()
 
 
-async def _mood_watcher(chat_id: int, key: str, fake_cq: _FakeCQ):
-    """Keeps 1 upcoming song ready in the queue, just like autoplay."""
-    req_name = f"Mood - {MOODS[key]['label']}"
-    try:
-        while _ACTIVE_MOOD.get(chat_id) == key:
-            await asyncio.sleep(_WATCH_INTERVAL)
-            if _ACTIVE_MOOD.get(chat_id) != key:
-                break
+async def fetch_mood_tracks(chat_id: int, key: str, count: int = 1) -> list:
+    """Returns tracks instantly from cache; searches only 1 query when cache is empty."""
+    seen = set(_seen(chat_id, key))
+    cached = _MOOD_POOL.get((chat_id, key), [])
+    cached = [t for t in cached if t["vidid"] not in seen]
 
-            queue = db.get(chat_id)
-            if not queue:
-                # Playback stopped/ended -> automatically turn off mood radio
-                _ACTIVE_MOOD.pop(chat_id, None)
-                break
+    if len(cached) < count:
+        data = MOODS[key]
+        # Search only 1 random query at a time for fast response
+        query = [random.choice(data["queries"])]
+        pool = await _search_many(query, None)
+        pool = [t for t in pool if _duration_ok(t, data["max_min"])]
+        pool = _unique_songs(pool)
 
-            # When only the currently playing track is in queue, add the next mood track
-            if len(queue) == 1:
-                tracks = await fetch_mood_tracks(chat_id, key, count=1)
-                if tracks and _ACTIVE_MOOD.get(chat_id) == key:
-                    _mark_seen(chat_id, key, tracks)
-                    try:
-                        await _play_vidid(fake_cq, tracks[0]["vidid"], req_name)
-                    except Exception:
-                        traceback.print_exc()
-    except asyncio.CancelledError:
-        pass
-    except Exception:
-        traceback.print_exc()
-    finally:
-        if _WATCHERS.get(chat_id) is asyncio.current_task():
-            _WATCHERS.pop(chat_id, None)
+        fresh = [t for t in pool if t["vidid"] not in seen]
+        if len(fresh) < count:
+            _SEEN.pop((chat_id, key), None)
+            fresh = pool
+        random.shuffle(fresh)
+        cached = fresh
+
+    picked = cached[:count]
+    _MOOD_POOL[(chat_id, key)] = cached[count:]
+    return picked
 
 
 async def _start_mood_radio(chat_id: int, key: str, cq_or_msg, status_msg):
-    """Plays a song from the selected mood immediately and starts the auto-next watcher."""
-    _stop_watcher(chat_id)
-    tracks = await fetch_mood_tracks(chat_id, key, count=2)
+    """Plays 1 song immediately; call.py & skip.py handle all next songs automatically."""
+    tracks = await fetch_mood_tracks(chat_id, key, count=1)
     if not tracks:
         await _edit(
             status_msg,
@@ -391,21 +353,7 @@ async def _start_mood_radio(chat_id: int, key: str, cq_or_msg, status_msg):
     req_name = f"Mood - {MOODS[key]['label']}"
 
     fake_cq = cq_or_msg if hasattr(cq_or_msg, "message") else _FakeCQ(cq_or_msg)
-    bg_cq = _FakeCQ(fake_cq.message, fake_cq.from_user)
-
-    # Play 1st song immediately
     await _play_vidid(fake_cq, tracks[0]["vidid"], req_name)
-
-    # Queue 2nd song right away so /skip immediately plays the next mood track
-    if len(tracks) > 1 and _ACTIVE_MOOD.get(chat_id) == key:
-        await asyncio.sleep(1.5)
-        try:
-            await _play_vidid(bg_cq, tracks[1]["vidid"], req_name)
-        except Exception:
-            traceback.print_exc()
-
-    # Start background auto-refill watcher
-    _WATCHERS[chat_id] = asyncio.create_task(_mood_watcher(chat_id, key, bg_cq))
 
     await _edit(status_msg, active_text(key), active_markup())
     return True
