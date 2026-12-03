@@ -9,6 +9,7 @@
 # ===========================================================
 
 import inspect
+import logging
 import random
 from typing import Union
 
@@ -16,9 +17,18 @@ from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 from ShiviMusic import app
 
+LOGGER = logging.getLogger(__name__)
+
 # Check if the installed pyrogram/fork natively accepts these args
 _PARAMS = inspect.signature(InlineKeyboardButton.__init__).parameters
 _SUPPORTS_STYLE = "style" in _PARAMS
+
+if not _SUPPORTS_STYLE:
+    LOGGER.warning(
+        "Installed pyrogram does not support button 'style'. "
+        "Colours won't show. Fix: pip uninstall -y pyrogram && "
+        "pip install -U kurigram"
+    )
 
 # primary = blue, success = green, danger = red
 _COLORS = ["primary", "success", "danger"]
@@ -27,36 +37,33 @@ _COLORS = ["primary", "success", "danger"]
 def _btn(text: str, style: str = None, **kwargs) -> InlineKeyboardButton:
     """Create an InlineKeyboardButton with colour support.
 
-    style can be: "primary", "success", "danger" or "random".
+    style can be: "primary" (blue), "success" (green),
+    "danger" (red) or "random".
     """
     if style == "random":
         style = random.choice(_COLORS)
 
+    extra = {}
     if style and _SUPPORTS_STYLE:
-        return InlineKeyboardButton(text=text, style=style, **kwargs)
+        extra["style"] = style
 
-    btn = InlineKeyboardButton(text=text, **kwargs)
-    if style:
-        try:
-            setattr(btn, "style", style)
-        except Exception:
-            pass
-    return btn
+    return InlineKeyboardButton(text=text, **extra, **kwargs)
 
 
 def help_pannel(_, START: Union[bool, int] = None):
+    # Close / Back = red
     first = [
         _btn(
             text=_["CLOSE_BUTTON"],
             callback_data="close",
-            style="random",
+            style="danger",
         )
     ]
     second = [
         _btn(
             text=_["BACK_BUTTON"],
             callback_data="settingsback_helper",
-            style="random",
+            style="danger",
         ),
     ]
 
@@ -64,72 +71,76 @@ def help_pannel(_, START: Union[bool, int] = None):
 
     upl = InlineKeyboardMarkup(
         [
+            # Row 1 = blue
             [
                 _btn(
                     text=_["H_B_25"],
                     callback_data="help_callback hb1",
-                    style="random",
+                    style="primary",
                 ),
                 _btn(
                     text=_["H_B_26"],
                     callback_data="help_callback hb2",
-                    style="random",
+                    style="primary",
                 ),
                 _btn(
                     text=_["H_B_28"],
                     callback_data="help_callback hb3",
-                    style="random",
+                    style="primary",
                 ),
             ],
+            # Row 2 = green
             [
                 _btn(
                     text=_["H_B_27"],
                     callback_data="help_callback hb4",
-                    style="random",
+                    style="success",
                 ),
                 _btn(
                     text=_["H_B_31"],
                     callback_data="help_callback hb5",
-                    style="random",
+                    style="success",
                 ),
                 _btn(
                     text=_["H_B_29"],
                     callback_data="help_callback hb6",
-                    style="random",
+                    style="success",
                 ),
             ],
+            # Row 3 = blue
             [
                 _btn(
                     text=_["H_B_33"],
                     callback_data="help_callback hb7",
-                    style="random",
+                    style="primary",
                 ),
                 _btn(
                     text=_["H_B_30"],
                     callback_data="help_callback hb8",
-                    style="random",
+                    style="primary",
                 ),
                 _btn(
                     text=_["H_B_32"],
                     callback_data="help_callback hb9",
-                    style="random",
+                    style="primary",
                 ),
             ],
+            # Row 4 = green
             [
                 _btn(
                     text="• ᴀᴜᴛᴏ-ᴘʟᴀʏ •",
                     callback_data="help_callback hb10",
-                    style="random",
+                    style="success",
                 ),
                 _btn(
                     text="• ᴛʜᴜᴍʙ •",
                     callback_data="help_callback hb12",
-                    style="random",
+                    style="success",
                 ),
                 _btn(
                     text="• ᴘʟᴀʏ-ɪɴғᴏ •",
                     callback_data="help_callback hb11",
-                    style="random",
+                    style="success",
                 ),
             ],
             mark,
@@ -145,7 +156,7 @@ def help_back_markup(_):
                 _btn(
                     text=_["BACK_BUTTON"],
                     callback_data="settings_back_helper",
-                    style="random",
+                    style="danger",
                 ),
             ]
         ]
@@ -159,7 +170,7 @@ def private_help_panel(_):
             _btn(
                 text=_["S_B_4"],
                 url=f"https://t.me/{app.username}?start=help",
-                style="random",
+                style="primary",
             ),
         ],
     ]
