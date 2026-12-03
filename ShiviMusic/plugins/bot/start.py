@@ -62,11 +62,6 @@ shivi_PIC = [
 ]
 
 
-# Telegram message effects (private chat): 👍 5107584321108051014 | ❤️ 5159385139981059251
-# 🔥 5104841245755180586 | 🎉 5046509860389126442 | 👎 5104858069142078462
-START_EFFECT_ID = 5107584321108051014
-
-
 async def send_all_photos(chat_id):
     """shivi_PIC ki saari photos ek album me bhejta hai (Telegram limit: max 10)."""
     pics = list(dict.fromkeys(shivi_PIC))[:10]  # duplicate links hata ke
@@ -118,6 +113,65 @@ async def edit_start_msg(cq, text: str, markup, photo: str = None):
         await cq.edit_message_text(reply_markup=markup, **kwargs)
     except TypeError:
         await cq.edit_message_text(text=text, reply_markup=markup)
+
+
+def _help_markup(_):
+    """Help panel keyboard (Back button ke saath, warna simple)."""
+    try:
+        return InlineKeyboardMarkup(help_pannel(_, True))
+    except TypeError:
+        return InlineKeyboardMarkup(help_pannel(_))
+
+
+# ======================================================
+# 📖 HELP (photo ke saath)
+# group=-1 => ye handlers help plugin se pehle chalte hain
+# ======================================================
+
+@app.on_message(
+    filters.command(["help"]) & filters.private & ~BANNED_USERS,
+    group=-1,
+)
+@LanguageStart
+async def help_pm(client, message: Message, _):
+    try:
+        await message.delete()
+    except Exception:
+        pass
+
+    await message.reply_photo(
+        random.choice(shivi_PIC),
+        caption=_["help_1"].format(config.SUPPORT_CHAT),
+        reply_markup=_help_markup(_),
+    )
+    message.stop_propagation()
+
+
+@app.on_callback_query(
+    filters.regex("^settings_back_helper$") & ~BANNED_USERS,
+    group=-1,
+)
+async def help_open_cb(client, CallbackQuery):
+    try:
+        await CallbackQuery.answer()
+    except Exception:
+        pass
+
+    _ = get_string(await get_lang(CallbackQuery.message.chat.id))
+
+    # text message ko photo me edit nahi kar sakte, isliye delete + photo send
+    try:
+        await CallbackQuery.message.delete()
+    except Exception:
+        pass
+
+    await app.send_photo(
+        chat_id=CallbackQuery.message.chat.id,
+        photo=random.choice(shivi_PIC),
+        caption=_["help_1"].format(config.SUPPORT_CHAT),
+        reply_markup=_help_markup(_),
+    )
+    CallbackQuery.stop_propagation()
 
 
 @app.on_message(filters.command(["start"]) & filters.private & ~BANNED_USERS)
@@ -250,12 +304,7 @@ async def start_pm(client, message: Message, _):
             random.choice(shivi_PIC),
         )
         msg_args["reply_markup"] = InlineKeyboardMarkup(out)
-        try:
-            # message effect = poori screen par 👍 ka animation (sirf private chat me)
-            await message.reply_text(**msg_args, effect_id=START_EFFECT_ID)
-        except Exception as e:
-            print(f"[start] effect failed ({type(e).__name__}: {e}), normal bhej raha hu")
-            await message.reply_text(**msg_args)
+        await message.reply_text(**msg_args)
 
         if await is_on_off(2):
             return await app.send_message(
