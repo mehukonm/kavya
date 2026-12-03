@@ -1,20 +1,14 @@
 # ===========================================================
-# 🎭 MUSIC MOOD DETECTOR
+# 🎭 MUSIC MOOD RADIO (AUTOPLAY STYLE)
 #
-# Categories : Sad 😢 | Romantic 🌹 | Love ❤️ | Party 🎉 | Bhakti 🙏 | Bhojpuri 🎤 | Sadabahar 📻 | Haryanvi 🔥 | Harendra Nagar 🎙 | Hip Hop 🧢 | Lofi 🎧
+# Categories : Sad 😢 | Romantic 🌹 | Love ❤️ | Party 🎉 | Bhakti 🙏 |
+#              Bhojpuri 🎤 | Sadabahar 📻 | Haryanvi 🔥 |
+#              Harendra Nagar 🎙 | Hip Hop 🧢 | Lofi 🎧
 #
-#   /mood               -> mood chunne ka panel
-#   /mood sad           -> seedha Sad songs
-#   /mood dil toot gaya -> text se mood detect (Hinglish / Hindi / English)
-#
-# Mood chunte hi usi mood ke 5 songs aate hain (tap = play).
-#   🔄 More   -> naye songs (pehle dikhaye hue repeat nahi hote)
-#   🎲 Random -> usi mood ka ek random song seedha play
-#   ⬅ Moods   -> mood panel pe wapas
-#
-# Play button purane "RecPlay" callback ko hi use karta hai
-# (plugins/play/recommend.py), isliye queue / thumb / logger sab
-# normal /play jaisa hi chalta hai.
+#   /mood               -> open mood selection panel
+#   /mood sad           -> directly start Sad mood radio
+#   /mood feeling sad   -> detect mood from text and start playing
+#   /moodstop           -> stop mood auto-queue
 # ===========================================================
 
 import asyncio
@@ -28,6 +22,7 @@ from pyrogram.types import InlineKeyboardMarkup
 
 import config
 from ShiviMusic import app
+from ShiviMusic.misc import db
 from ShiviMusic.plugins.play.recommend import _play_vidid
 from ShiviMusic.utils.formatters import time_to_seconds
 from ShiviMusic.utils.recommend import (
@@ -36,16 +31,15 @@ from ShiviMusic.utils.recommend import (
     _btn,
     _search_many,
     _unique_songs,
-    short_title,
 )
 from config import BANNED_USERS
 
-SHOW_COUNT = 5  # ek baar me kitne songs dikhane hain
-MIN_SEC = 60  # 1 min se chhota -> short/reel, skip
+MIN_SEC = 60  # skip shorts/reels under 1 minute
 _SEEN_LIMIT = 200
+_WATCH_INTERVAL = 8  # seconds
 
 # ---------------------------------------------------------------
-# Mood data : label, emoji, YouTube search queries, keywords (detect ke liye)
+# Mood data: label, emoji, YouTube search queries, detection keywords
 # ---------------------------------------------------------------
 MOODS = {
     "sad": {
@@ -183,7 +177,9 @@ MOODS = {
         ],
         "max_min": 10,
         "words": (
-            "sadabahar", "sadabahaar", "evergreen", "purane", "purana", "old", "old is gold", "retro", "90s", "kishore", "lata", "rafi", "mukesh", "सदाबहार", "पुराने", "पुराना", "किशोर", "लता", "रफ़ी", "रफी",
+            "sadabahar", "sadabahaar", "evergreen", "purane", "purana", "old", "old is gold",
+            "retro", "90s", "kishore", "lata", "rafi", "mukesh",
+            "सदाबहार", "पुराने", "पुराना", "किशोर", "लता", "रफ़ी", "रफी",
         ),
     },
     "haryanvi": {
@@ -200,7 +196,8 @@ MOODS = {
         ],
         "max_min": 10,
         "words": (
-            "haryanvi", "haryana", "haryanavi", "sapna choudhary", "gulzaar chhaniwala", "renuka panwar", "ragni", "हरियाणवी", "हरियाणा", "रागनी",
+            "haryanvi", "haryana", "haryanavi", "sapna choudhary", "gulzaar chhaniwala",
+            "renuka panwar", "ragni", "हरियाणवी", "हरियाणा", "रागनी",
         ),
     },
     "harendra": {
@@ -231,7 +228,8 @@ MOODS = {
         ],
         "max_min": 10,
         "words": (
-            "hiphop", "hip hop", "hip-hop", "rap", "rapper", "desi hip hop", "divine", "emiway", "mc stan", "हिप हॉप", "रैप",
+            "hiphop", "hip hop", "hip-hop", "rap", "rapper", "desi hip hop",
+            "divine", "emiway", "mc stan", "हिप हॉप", "रैप",
         ),
     },
     "lofi": {
@@ -247,13 +245,35 @@ MOODS = {
         ],
         "max_min": 10,
         "words": (
-            "lofi", "lo-fi", "lo fi", "slowed", "reverb", "chill", "relax", "sukoon", "लोफी", "लो-फाई", "सुकून",
+            "lofi", "lo-fi", "lo fi", "slowed", "reverb", "chill", "relax", "sukoon",
+            "लोफी", "लो-फाई", "सुकून",
         ),
     },
 }
 
-# Pehle specific -> baad me general (love sabse last, kyunki 'dil' jaise words common hain)
-_DETECT_ORDER = ("harendra", "lofi", "hiphop", "bhojpuri", "haryanvi", "sadabahar", "bhakti", "party", "sad", "romantic", "love")
+_DETECT_ORDER = (
+    "harendra", "lofi", "hiphop", "bhojpuri", "haryanvi",
+    "sadabahar", "bhakti", "party", "sad", "romantic", "love",
+)
+# ---------------------------------------------------------------
+# State & Helpers
+# ---------------------------------------------------------------
+_SEEN: dict = {}          # (chat_id, mood) -> [vidid, ...]
+_LOCKS: dict = {}         # chat_id -> asyncio.Lock
+_ACTIVE_MOOD: dict = {}   # chat_id -> mood key
+_WATCHERS: dict = {}      # chat_id -> asyncio.Task
+
+
+class _FakeCQ:
+    """Wraps a Message like a CallbackQuery so _play_vidid works from commands and background tasks."""
+
+    def __init__(self, message, from_user=None):
+        self.message = message
+        self.from_user = from_user or message.from_user
+        self.data = ""
+
+    async def answer(self, *args, **kwargs):
+        return None
 
 
 def _has_word(text: str, w: str) -> bool:
@@ -263,26 +283,18 @@ def _has_word(text: str, w: str) -> bool:
 
 
 def detect_mood(text: str):
-    """Text se mood nikalo. Seedha naam (sad/party...) ho to wahi, warna keyword score."""
     text = (text or "").lower().strip()
     if not text:
         return None
-    for key in MOODS:  # direct naam
+    for key in MOODS:
         if text == key:
             return key
     best, best_score = None, 0
     for key in _DETECT_ORDER:
         score = sum(1 for w in MOODS[key]["words"] if _has_word(text, w))
-        if score > best_score:  # tie me pehle wala (specific) jeet-ta hai
+        if score > best_score:
             best, best_score = key, score
     return best
-
-
-# ---------------------------------------------------------------
-# Songs laana
-# ---------------------------------------------------------------
-_SEEN: dict = {}  # (chat_id, mood) -> [vidid, ...]
-_LOCKS: dict = {}
 
 
 def _seen(chat_id: int, key: str) -> list:
@@ -305,21 +317,98 @@ def _duration_ok(track: dict, max_min: int) -> bool:
     return sec <= getattr(config, "DURATION_LIMIT", 10**9)
 
 
-async def fetch_mood_tracks(chat_id: int, key: str, count: int = SHOW_COUNT) -> list:
+async def fetch_mood_tracks(chat_id: int, key: str, count: int = 2) -> list:
     data = MOODS[key]
     queries = random.sample(data["queries"], k=min(3, len(data["queries"])))
-    pool = await _search_many(queries, None)  # region filter nahi: mood = poora Hindi/Punjabi mix
+    pool = await _search_many(queries, None)
     pool = [t for t in pool if _duration_ok(t, data["max_min"])]
     pool = _unique_songs(pool)
 
     seen = set(_seen(chat_id, key))
     fresh = [t for t in pool if t["vidid"] not in seen]
-    if len(fresh) < count:  # sab dekh liye -> history reset, dobara shuru
+    if len(fresh) < count:
         _SEEN.pop((chat_id, key), None)
         fresh = pool
-    head = fresh[: count * 3]
-    random.shuffle(head)  # har baar thoda alag order
+    head = fresh[: max(count * 4, 10)]
+    random.shuffle(head)
     return head[:count]
+
+
+def _stop_watcher(chat_id: int):
+    _ACTIVE_MOOD.pop(chat_id, None)
+    task = _WATCHERS.pop(chat_id, None)
+    if task and not task.done():
+        task.cancel()
+
+
+async def _mood_watcher(chat_id: int, key: str, fake_cq: _FakeCQ):
+    """Keeps 1 upcoming song ready in the queue, just like autoplay."""
+    req_name = f"Mood - {MOODS[key]['label']}"
+    try:
+        while _ACTIVE_MOOD.get(chat_id) == key:
+            await asyncio.sleep(_WATCH_INTERVAL)
+            if _ACTIVE_MOOD.get(chat_id) != key:
+                break
+
+            queue = db.get(chat_id)
+            if not queue:
+                # Playback stopped/ended -> automatically turn off mood radio
+                _ACTIVE_MOOD.pop(chat_id, None)
+                break
+
+            # When only the currently playing track is in queue, add the next mood track
+            if len(queue) == 1:
+                tracks = await fetch_mood_tracks(chat_id, key, count=1)
+                if tracks and _ACTIVE_MOOD.get(chat_id) == key:
+                    _mark_seen(chat_id, key, tracks)
+                    try:
+                        await _play_vidid(fake_cq, tracks[0]["vidid"], req_name)
+                    except Exception:
+                        traceback.print_exc()
+    except asyncio.CancelledError:
+        pass
+    except Exception:
+        traceback.print_exc()
+    finally:
+        if _WATCHERS.get(chat_id) is asyncio.current_task():
+            _WATCHERS.pop(chat_id, None)
+
+
+async def _start_mood_radio(chat_id: int, key: str, cq_or_msg, status_msg):
+    """Plays a song from the selected mood immediately and starts the auto-next watcher."""
+    _stop_watcher(chat_id)
+    tracks = await fetch_mood_tracks(chat_id, key, count=2)
+    if not tracks:
+        await _edit(
+            status_msg,
+            "<b>❌ ɴᴏ sᴏɴɢs ғᴏᴜɴᴅ ʀɪɢʜᴛ ɴᴏᴡ, ᴘʟᴇᴀsᴇ ᴛʀʏ ᴀɢᴀɪɴ.</b>",
+            moods_markup(),
+        )
+        return False
+
+    _mark_seen(chat_id, key, tracks)
+    _ACTIVE_MOOD[chat_id] = key
+    req_name = f"Mood - {MOODS[key]['label']}"
+
+    fake_cq = cq_or_msg if hasattr(cq_or_msg, "message") else _FakeCQ(cq_or_msg)
+    bg_cq = _FakeCQ(fake_cq.message, fake_cq.from_user)
+
+    # Play 1st song immediately
+    await _play_vidid(fake_cq, tracks[0]["vidid"], req_name)
+
+    # Queue 2nd song right away so /skip immediately plays the next mood track
+    if len(tracks) > 1 and _ACTIVE_MOOD.get(chat_id) == key:
+        await asyncio.sleep(1.5)
+        try:
+            await _play_vidid(bg_cq, tracks[1]["vidid"], req_name)
+        except Exception:
+            traceback.print_exc()
+
+    # Start background auto-refill watcher
+    _WATCHERS[chat_id] = asyncio.create_task(_mood_watcher(chat_id, key, bg_cq))
+
+    await _edit(status_msg, active_text(key), active_markup())
+    return True
 
 
 # ---------------------------------------------------------------
@@ -331,9 +420,9 @@ def moods_text(detected: str = None) -> str:
         d = MOODS[detected]
         line = f"\n<b>🎯 ᴅᴇᴛᴇᴄᴛᴇᴅ ᴍᴏᴏᴅ :</b> <code>{d['emoji']} {d['label']}</code>\n"
     return (
-        "<b>❖ ᴍᴜsɪᴄ ᴍᴏᴏᴅ ᴅᴇᴛᴇᴄᴛᴏʀ</b>\n"
+        "<b>❖ ᴍᴜsɪᴄ ᴍᴏᴏᴅ ʀᴀᴅɪᴏ</b>\n"
         "<blockquote>"
-        "<b>🎭 ᴀᴀᴊ ᴋᴀ ᴍᴏᴏᴅ ᴄʜᴜɴᴏ, ᴡᴀɪsᴇ ʜɪ ɢᴀᴀɴᴇ ᴍɪʟᴇɴɢᴇ</b>"
+        "<b>🎭 ᴄʜᴏᴏsᴇ ᴀ ᴍᴏᴏᴅ — ʀᴇʟᴀᴛᴇᴅ sᴏɴɢs ᴡɪʟʟ ᴘʟᴀʏ ᴀᴜᴛᴏᴍᴀᴛɪᴄᴀʟʟʏ</b>"
         f"{line}"
         "</blockquote>"
     )
@@ -357,29 +446,27 @@ def moods_markup() -> InlineKeyboardMarkup:
     )
 
 
-def list_text(key: str) -> str:
+def active_text(key: str) -> str:
     d = MOODS[key]
     return (
-        f"<b>{d['emoji']} {d['label']} ᴍᴏᴏᴅ sᴏɴɢs</b>\n"
-        "<blockquote><b>💡 ᴛᴀᴘ ʙᴇʟᴏᴡ ᴛᴏ ᴘʟᴀʏ</b></blockquote>"
+        f"<b>{d['emoji']} {d['label']} ᴍᴏᴏᴅ ʀᴀᴅɪᴏ ᴏɴ</b>\n"
+        "<blockquote>"
+        "<b>🎶 sᴏɴɢs ғʀᴏᴍ ᴛʜɪs ᴍᴏᴏᴅ ᴡɪʟʟ ᴋᴇᴇᴘ ᴘʟᴀʏɪɴɢ ᴀᴜᴛᴏᴍᴀᴛɪᴄᴀʟʟʏ.</b>\n"
+        "<b>⏭ ᴜsɪɴɢ /skip ᴡɪʟʟ ᴀʟsᴏ ᴘʟᴀʏ ᴛʜᴇ ɴᴇxᴛ sᴏɴɢ ғʀᴏᴍ ᴛʜɪs ᴍᴏᴏᴅ.</b>"
+        "</blockquote>"
     )
 
 
-def list_markup(key: str, tracks: list) -> InlineKeyboardMarkup:
-    btns = [
-        _btn(f"{i}. {short_title(t['title'], 16)}", f"RecPlay {t['vidid']}", _BLUE)
-        for i, t in enumerate(tracks, 1)
-    ]
-    rows = [btns[i : i + 2] for i in range(0, len(btns), 2)]
-    rows.append(
+def active_markup() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
         [
-            _btn("🔄 ᴍᴏʀᴇ", f"MoodPick {key}", _BLUE),
-            _btn("🎲 ʀᴀɴᴅᴏᴍ", f"MoodRand {key}", _BLUE),
+            [
+                _btn("⬅ ᴄʜᴀɴɢᴇ ᴍᴏᴏᴅ", "MoodMenu", _BLUE),
+                _btn("🛑 sᴛᴏᴘ ᴍᴏᴏᴅ", "MoodStop", _RED),
+            ],
+            [_btn("ᴄʟᴏsᴇ", "close", _RED)],
         ]
     )
-    rows.append([_btn("⬅ ᴍᴏᴏᴅs", "MoodMenu", _BLUE)])
-    rows.append([_btn("ᴄʟᴏsᴇ", "close", _RED)])
-    return InlineKeyboardMarkup(rows)
 
 
 async def _edit(msg, text: str, markup):
@@ -387,16 +474,16 @@ async def _edit(msg, text: str, markup):
 
 
 # ---------------------------------------------------------------
-# /mood command
+# Commands
 # ---------------------------------------------------------------
 @app.on_message(filters.command(["mood", "moods"]) & ~BANNED_USERS)
 async def mood_command(client, message):
     try:
         arg = " ".join(message.command[1:]).strip()
         key = detect_mood(arg) if arg else None
-        if arg and not key:  # kuch likha par samajh nahi aaya -> panel dikhao
+        if arg and not key:
             return await message.reply_text(
-                moods_text() + "\n<i>ᴍᴏᴏᴅ sᴀᴍᴀᴊʜ ɴᴀʜɪ ᴀᴀʏᴀ, ɴᴇᴇᴄʜᴇ sᴇ ᴄʜᴜɴᴏ 👇</i>",
+                moods_text() + "\n<i>ᴄᴏᴜʟᴅɴ'ᴛ ᴅᴇᴛᴇᴄᴛ ᴍᴏᴏᴅ, ᴘʟᴇᴀsᴇ sᴇʟᴇᴄᴛ ʙᴇʟᴏᴡ 👇</i>",
                 reply_markup=moods_markup(),
                 parse_mode=ParseMode.HTML,
             )
@@ -406,25 +493,33 @@ async def mood_command(client, message):
             )
 
         mystic = await message.reply_text(
-            f"<b>{MOODS[key]['emoji']} {MOODS[key]['label']} ᴍᴏᴏᴅ ᴅᴇᴛᴇᴄᴛ ʜᴜᴀ, sᴏɴɢs ᴅʜᴜɴᴅ ʀᴀʜᴀ ʜᴜɴ...</b>",
+            f"<b>{MOODS[key]['emoji']} sᴛᴀʀᴛɪɴɢ {MOODS[key]['label']} ᴍᴏᴏᴅ ʀᴀᴅɪᴏ...</b>",
             parse_mode=ParseMode.HTML,
         )
-        tracks = await fetch_mood_tracks(message.chat.id, key)
-        if not tracks:
-            return await _edit(
-                mystic,
-                "<b>❌ ᴀʙʜɪ sᴏɴɢs ɴᴀʜɪ ᴍɪʟᴇ, ᴅᴏʙᴀʀᴀ ᴛʀʏ ᴋᴀʀᴏ.</b>",
-                moods_markup(),
-            )
-        _mark_seen(message.chat.id, key, tracks)
-        await _edit(mystic, list_text(key), list_markup(key, tracks))
+        lock = _LOCKS.setdefault(message.chat.id, asyncio.Lock())
+        async with lock:
+            await _start_mood_radio(message.chat.id, key, message, mystic)
     except Exception:
         traceback.print_exc()
 
 
+@app.on_message(filters.command(["moodstop", "stopmood"]) & ~BANNED_USERS)
+async def mood_stop_command(client, message):
+    chat_id = message.chat.id
+    if chat_id not in _ACTIVE_MOOD:
+        return await message.reply_text(
+            "<b>ℹ️ ɴᴏ ᴍᴏᴏᴅ ʀᴀᴅɪᴏ ɪs ᴄᴜʀʀᴇɴᴛʟʏ ᴀᴄᴛɪᴠᴇ.</b>",
+            parse_mode=ParseMode.HTML,
+        )
+    _stop_watcher(chat_id)
+    await message.reply_text(
+        "<b>🛑 ᴍᴏᴏᴅ ʀᴀᴅɪᴏ ʜᴀs ʙᴇᴇɴ sᴛᴏᴘᴘᴇᴅ.</b>",
+        parse_mode=ParseMode.HTML,
+    )
+
+
 # ---------------------------------------------------------------
-# Buttons  (group=-1 + StopPropagation: purane unanchored regex
-# handlers ("close", "LG" ...) beech me na aayein)
+# Buttons
 # ---------------------------------------------------------------
 @app.on_callback_query(filters.regex(r"^MoodMenu$") & ~BANNED_USERS, group=-1)
 async def mood_menu(client, cq):
@@ -442,45 +537,35 @@ async def mood_pick(client, cq):
     try:
         key = cq.data.split(None, 1)[1].strip()
         if key not in MOODS:
-            return await cq.answer("❌ ɢᴀʟᴀᴛ ᴍᴏᴏᴅ", show_alert=True)
+            return await cq.answer("❌ ɪɴᴠᴀʟɪᴅ ᴍᴏᴏᴅ", show_alert=True)
+
         chat_id = msg.chat.id
         lock = _LOCKS.setdefault(chat_id, asyncio.Lock())
         if lock.locked():
-            return await cq.answer("⏳ ʟᴏᴀᴅɪɴɢ ʜᴏ ʀᴀʜᴀ ʜᴀɪ, ʀᴜᴋᴏ...")
+            return await cq.answer("⏳ ʟᴏᴀᴅɪɴɢ, ᴘʟᴇᴀsᴇ ᴡᴀɪᴛ...")
+
         async with lock:
-            await cq.answer(f"{MOODS[key]['emoji']} ʟᴏᴀᴅɪɴɢ...")
-            old_markup = msg.reply_markup
+            await cq.answer(f"{MOODS[key]['emoji']} sᴛᴀʀᴛɪɴɢ {MOODS[key]['label']} ᴍᴏᴏᴅ...")
             try:
                 await _edit(
                     msg,
-                    f"<b>{MOODS[key]['emoji']} {MOODS[key]['label']} sᴏɴɢs ʟᴏᴀᴅ ʜᴏ ʀᴀʜᴇ ʜᴀɪɴ...</b>",
-                    old_markup,
+                    f"<b>{MOODS[key]['emoji']} ᴘʟᴀʏɪɴɢ {MOODS[key]['label']} ᴍᴏᴏᴅ sᴏɴɢ...</b>",
+                    msg.reply_markup,
                 )
             except Exception:
                 pass
-            tracks = await fetch_mood_tracks(chat_id, key)
-            if not tracks:
-                return await _edit(
-                    msg, "<b>❌ sᴏɴɢs ɴᴀʜɪ ᴍɪʟᴇ, ᴅᴏʙᴀʀᴀ ᴛʀʏ ᴋᴀʀᴏ.</b>", moods_markup()
-                )
-            _mark_seen(chat_id, key, tracks)
-            await _edit(msg, list_text(key), list_markup(key, tracks))
+            await _start_mood_radio(chat_id, key, cq, msg)
     except Exception:
         traceback.print_exc()
     raise StopPropagation
 
 
-@app.on_callback_query(filters.regex(r"^MoodRand \w+$") & ~BANNED_USERS, group=-1)
-async def mood_random(client, cq):
+@app.on_callback_query(filters.regex(r"^MoodStop$") & ~BANNED_USERS, group=-1)
+async def mood_stop_cb(client, cq):
     try:
-        key = cq.data.split(None, 1)[1].strip()
-        if key not in MOODS:
-            return await cq.answer("❌ ɢᴀʟᴀᴛ ᴍᴏᴏᴅ", show_alert=True)
-        tracks = await fetch_mood_tracks(cq.message.chat.id, key, count=1)
-        if not tracks:
-            return await cq.answer("❌ ᴛʀᴀᴄᴋ ɴᴀʜɪ ᴍɪʟᴀ", show_alert=True)
-        _mark_seen(cq.message.chat.id, key, tracks)
-        await _play_vidid(cq, tracks[0]["vidid"], f"Mood ({MOODS[key]['label']})")
+        _stop_watcher(cq.message.chat.id)
+        await cq.answer("🛑 ᴍᴏᴏᴅ ʀᴀᴅɪᴏ sᴛᴏᴘᴘᴇᴅ")
+        await _edit(cq.message, moods_text(), moods_markup())
     except Exception:
         traceback.print_exc()
     raise StopPropagation
