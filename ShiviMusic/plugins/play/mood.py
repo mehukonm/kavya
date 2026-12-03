@@ -1,7 +1,7 @@
 # ===========================================================
 # 🎭 MUSIC MOOD DETECTOR
 #
-# Categories : Sad 😢 | Romantic 🌹 | Love ❤️ | Party 🎉 | Bhakti 🙏 | Bhojpuri 🎤
+# Categories : Sad 😢 | Romantic 🌹 | Love ❤️ | Party 🎉 | Bhakti 🙏 | Bhojpuri 🎤 | Sadabahar 📻 | Haryanvi 🔥 | Harendra Nagar 🎙
 #
 #   /mood               -> mood chunne ka panel
 #   /mood sad           -> seedha Sad songs
@@ -169,10 +169,58 @@ MOODS = {
             "भोजपुरी", "पवन सिंह", "खेसारी", "नीलकमल", "बिहारी", "छठ",
         ),
     },
+    "sadabahar": {
+        "emoji": "📻",
+        "label": "sᴀᴅᴀʙᴀʜᴀʀ",
+        "queries": [
+            "sadabahar hindi songs",
+            "old hindi songs",
+            "kishore kumar hit songs",
+            "lata mangeshkar hit songs",
+            "mohammed rafi hit songs",
+            "mukesh old songs",
+            "90s hindi evergreen songs",
+        ],
+        "max_min": 10,
+        "words": (
+            "sadabahar", "sadabahaar", "evergreen", "purane", "purana", "old", "old is gold", "retro", "90s", "kishore", "lata", "rafi", "mukesh", "सदाबहार", "पुराने", "पुराना", "किशोर", "लता", "रफ़ी", "रफी",
+        ),
+    },
+    "haryanvi": {
+        "emoji": "🔥",
+        "label": "ʜᴀʀʏᴀɴᴠɪ",
+        "queries": [
+            "haryanvi songs",
+            "new haryanvi songs",
+            "haryanvi hit songs",
+            "sapna choudhary songs",
+            "gulzaar chhaniwala songs",
+            "renuka panwar songs",
+            "haryanvi dj songs",
+        ],
+        "max_min": 10,
+        "words": (
+            "haryanvi", "haryana", "haryanavi", "sapna choudhary", "gulzaar chhaniwala", "renuka panwar", "ragni", "हरियाणवी", "हरियाणा", "रागनी",
+        ),
+    },
+    "harendra": {
+        "emoji": "🎙",
+        "label": "ʜᴀʀᴇɴᴅʀᴀ ɴᴀɢᴀʀ",
+        "queries": [
+            "harendra nagar songs",
+            "harendra nagar new song",
+            "harendra nagar hit songs",
+            "harendra nagar gurjar rasiya",
+        ],
+        "max_min": 15,
+        "words": (
+            "harendra", "harendra nagar", "harender nagar", "हरेंद्र नागर", "हरेन्द्र नागर",
+        ),
+    },
 }
 
 # Pehle specific -> baad me general (love sabse last, kyunki 'dil' jaise words common hain)
-_DETECT_ORDER = ("bhojpuri", "bhakti", "party", "sad", "romantic", "love")
+_DETECT_ORDER = ("harendra", "bhojpuri", "haryanvi", "sadabahar", "bhakti", "party", "sad", "romantic", "love")
 
 
 def _has_word(text: str, w: str) -> bool:
@@ -268,6 +316,8 @@ def moods_markup() -> InlineKeyboardMarkup:
             [b("sad"), b("romantic")],
             [b("love"), b("party")],
             [b("bhakti"), b("bhojpuri")],
+            [b("sadabahar"), b("haryanvi")],
+            [b("harendra")],
             [_btn("ᴄʟᴏsᴇ", "close", _RED)],
         ]
     )
