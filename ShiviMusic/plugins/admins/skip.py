@@ -1,8 +1,3 @@
-# ===========================================================
-# ©️ 2025-26 All Rights Reserved by Purvi Bots (Im-Notcoder) 🚀
-#
-# This source code is under MIT License 📜
-# ===========================================================
 
 from pyrogram import filters
 from pyrogram.types import InlineKeyboardMarkup, Message
@@ -31,6 +26,14 @@ from config import BANNED_USERS
 # ===========================================================
 # HELPER
 # ===========================================================
+
+def _is_mood_active(chat_id: int) -> bool:
+    try:
+        from ShiviMusic.plugins.play.mood import _ACTIVE_MOOD
+        return bool(_ACTIVE_MOOD.get(chat_id))
+    except Exception:
+        return False
+
 
 async def ensure_queue(chat_id: int):
     """
@@ -161,10 +164,6 @@ async def skip(cli, message: Message, _, chat_id):
 
         count = len(check)
 
-        # ---------------------------------------------------
-        # There must be a current song + requested queue
-        # ---------------------------------------------------
-
         if count <= 2:
 
             return await message.reply_text(
@@ -181,16 +180,12 @@ async def skip(cli, message: Message, _, chat_id):
                 )
             )
 
-        # ---------------------------------------------------
-        # Remove requested number of songs
-        # ---------------------------------------------------
+        popped = None
 
         for _index in range(state):
 
             if not check:
                 break
-
-            popped = None
 
             try:
                 popped = check.pop(0)
@@ -204,19 +199,11 @@ async def skip(cli, message: Message, _, chat_id):
                 except Exception:
                     pass
 
-        # ---------------------------------------------------
-        # Queue completely empty
-        # ---------------------------------------------------
-
         if not check:
 
             started = False
 
-            # -----------------------------------------------
-            # AUTOPLAY
-            # -----------------------------------------------
-
-            if popped and await is_autoplay_on(chat_id):
+            if popped and (_is_mood_active(chat_id) or await is_autoplay_on(chat_id)):
 
                 try:
 
@@ -263,10 +250,6 @@ async def skip(cli, message: Message, _, chat_id):
 
         try:
 
-            # -----------------------------------------------
-            # Safety check
-            # -----------------------------------------------
-
             if not check:
                 await stop_empty_stream(
                     message,
@@ -274,10 +257,6 @@ async def skip(cli, message: Message, _, chat_id):
                     _,
                 )
                 return
-
-            # -----------------------------------------------
-            # Remove current song
-            # -----------------------------------------------
 
             popped = check.pop(0)
 
@@ -298,19 +277,11 @@ async def skip(cli, message: Message, _, chat_id):
 
             return
 
-        # ---------------------------------------------------
-        # Queue empty after skip
-        # ---------------------------------------------------
-
         if not check:
 
             started = False
 
-            # -----------------------------------------------
-            # AUTOPLAY
-            # -----------------------------------------------
-
-            if popped and await is_autoplay_on(chat_id):
+            if popped and (_is_mood_active(chat_id) or await is_autoplay_on(chat_id)):
 
                 try:
 
@@ -360,7 +331,6 @@ async def skip(cli, message: Message, _, chat_id):
         )
 
         return
-
     # =======================================================
     # GET NEXT QUEUED SONG
     # =======================================================
@@ -673,7 +643,6 @@ async def skip(cli, message: Message, _, chat_id):
                     button
                 ),
             )
-
             save_current_stream(
                 chat_id,
                 run,
@@ -688,10 +657,6 @@ async def skip(cli, message: Message, _, chat_id):
     # =======================================================
 
     else:
-
-        # ---------------------------------------------------
-        # IMAGE
-        # ---------------------------------------------------
 
         if videoid in (
             "telegram",
@@ -713,10 +678,6 @@ async def skip(cli, message: Message, _, chat_id):
 
                 image = None
 
-        # ---------------------------------------------------
-        # START STREAM
-        # ---------------------------------------------------
-
         try:
 
             await Shivi.skip_stream(
@@ -736,10 +697,6 @@ async def skip(cli, message: Message, _, chat_id):
             _,
             chat_id,
         )
-
-        # ===================================================
-        # TELEGRAM
-        # ===================================================
 
         if videoid == "telegram":
 
@@ -772,10 +729,6 @@ async def skip(cli, message: Message, _, chat_id):
             except Exception:
                 pass
 
-        # ===================================================
-        # SOUNDCLOUD
-        # ===================================================
-
         elif videoid == "soundcloud":
 
             try:
@@ -806,10 +759,6 @@ async def skip(cli, message: Message, _, chat_id):
 
             except Exception:
                 pass
-
-        # ===================================================
-        # YOUTUBE / OTHER
-        # ===================================================
 
         else:
 
@@ -848,12 +797,3 @@ async def skip(cli, message: Message, _, chat_id):
 
             except Exception:
                 pass
-
-
-# ===========================================================
-# ©️ 2025-26 All Rights Reserved by Purvi Bots (Im-Notcoder)
-#
-# 🧑‍💻 Developer : t.me/TheSigmaCoder
-# 🔗 Source link : GitHub.com/Im-Notcoder/Shivi-V2
-# 📢 Telegram channel : t.me/Purvi_Bots
-# ===========================================================
