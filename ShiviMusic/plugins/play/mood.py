@@ -1,7 +1,7 @@
 # ===========================================================
 # 🎭 MUSIC MOOD DETECTOR
 #
-# Categories : Sad 😢 | Romantic 🌹 | Love ❤️ | Party 🎉 | Bhakti 🙏 | Bhojpuri 🎤 | Sadabahar 📻 | Haryanvi 🔥 | Harendra Nagar 🎙
+# Categories : Sad 😢 | Romantic 🌹 | Love ❤️ | Party 🎉 | Bhakti 🙏 | Bhojpuri 🎤 | Sadabahar 📻 | Haryanvi 🔥 | Harendra Nagar 🎙 | Hip Hop 🧢 | Lofi 🎧
 #
 #   /mood               -> mood chunne ka panel
 #   /mood sad           -> seedha Sad songs
@@ -217,10 +217,43 @@ MOODS = {
             "harendra", "harendra nagar", "harender nagar", "हरेंद्र नागर", "हरेन्द्र नागर",
         ),
     },
+    "hiphop": {
+        "emoji": "🧢",
+        "label": "ʜɪᴘ ʜᴏᴘ",
+        "queries": [
+            "hindi hip hop songs",
+            "desi hip hop",
+            "indian rap songs",
+            "punjabi hip hop songs",
+            "divine rap songs",
+            "emiway bantai songs",
+            "mc stan songs",
+        ],
+        "max_min": 10,
+        "words": (
+            "hiphop", "hip hop", "hip-hop", "rap", "rapper", "desi hip hop", "divine", "emiway", "mc stan", "हिप हॉप", "रैप",
+        ),
+    },
+    "lofi": {
+        "emoji": "🎧",
+        "label": "ʟᴏғɪ",
+        "queries": [
+            "hindi lofi songs",
+            "bollywood lofi songs",
+            "lofi slowed reverb hindi",
+            "arijit singh lofi",
+            "punjabi lofi songs",
+            "romantic lofi hindi",
+        ],
+        "max_min": 10,
+        "words": (
+            "lofi", "lo-fi", "lo fi", "slowed", "reverb", "chill", "relax", "sukoon", "लोफी", "लो-फाई", "सुकून",
+        ),
+    },
 }
 
 # Pehle specific -> baad me general (love sabse last, kyunki 'dil' jaise words common hain)
-_DETECT_ORDER = ("harendra", "bhojpuri", "haryanvi", "sadabahar", "bhakti", "party", "sad", "romantic", "love")
+_DETECT_ORDER = ("harendra", "lofi", "hiphop", "bhojpuri", "haryanvi", "sadabahar", "bhakti", "party", "sad", "romantic", "love")
 
 
 def _has_word(text: str, w: str) -> bool:
@@ -318,6 +351,7 @@ def moods_markup() -> InlineKeyboardMarkup:
             [b("bhakti"), b("bhojpuri")],
             [b("sadabahar"), b("haryanvi")],
             [b("harendra")],
+            [b("hiphop"), b("lofi")],
             [_btn("ᴄʟᴏsᴇ", "close", _RED)],
         ]
     )
