@@ -12,7 +12,7 @@ import aiohttp
 logger = logging.getLogger(__name__)
 
 BETA_API_URL = os.environ.get("BETA_API_URL", "https://betaapi.tech").rstrip("/")
-BETA_API_KEY = os.environ.get("BETA_API_KEY", "SHIV_GcR5LIAaADaC1a0pIbS1t07X_BETA")
+BETA_API_KEY = os.environ.get("BETA_API_KEY", "betaapi_public_demo_guest_key_2026")
 
 API_URL = BETA_API_URL
 API_KEY = BETA_API_KEY
