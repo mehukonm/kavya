@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import os
 import re
 from typing import Union
@@ -8,11 +9,31 @@ from pyrogram.types import Message
 from py_yt import VideosSearch
 import aiohttp
 
-API_URL = os.environ.get("SHRUTI_API_URL", "https://api.shrutibots.in")
+logger = logging.getLogger(__name__)
 
-API_KEY = os.environ.get("SHRUTI_API_KEY", "ShrutiBotsBiS8Dav4LfWKkhi83I7w") ## Get This API KEY FROM TELEGRAM BOT USERNAME: @SHRUTIAPIBOT 
+BETA_API_URL = os.environ.get("BETA_API_URL", "https://betaapi.tech").rstrip("/")
+BETA_API_KEY = os.environ.get("BETA_API_KEY", "SHIV_GcR5LIAaADaC1a0pIbS1t07X_BETA")
+
+API_URL = BETA_API_URL
+API_KEY = BETA_API_KEY
 
 DOWNLOAD_DIR = "downloads"
+
+
+def _log_beta(msg: str):
+    line = f"[Beta API Hub] {msg}"
+    print(line, flush=True)
+    logger.info(line)
+
+
+def _extract_video_id(link: str) -> str:
+    if not link:
+        return ""
+    if "v=" in link:
+        return link.split("v=")[-1].split("&")[0].strip()
+    if "youtu.be/" in link:
+        return link.split("youtu.be/")[-1].split("?")[0].split("&")[0].strip()
+    return link.strip()
 
 
 def time_to_seconds(time):
@@ -20,74 +41,99 @@ def time_to_seconds(time):
     return sum(int(x) * 60 ** i for i, x in enumerate(reversed(stringt.split(":"))))
 
 
-async def download_song(link: str) -> str:
-    video_id = link.split("v=")[-1].split("&")[0] if "v=" in link else link
+async def _download_from_beta_api(link: str, media_type: str, ext: str, timeout_sec: int) -> Union[str, None]:
+    video_id = _extract_video_id(link)
     if not video_id or len(video_id) < 3:
+        _log_beta(f"Invalid video_id from '{link}' ({media_type})")
         return None
 
     os.makedirs(DOWNLOAD_DIR, exist_ok=True)
-    file_path = os.path.join(DOWNLOAD_DIR, f"{video_id}.mp3")
+    file_path = os.path.join(DOWNLOAD_DIR, f"{video_id}.{ext}")
     if os.path.exists(file_path) and os.path.getsize(file_path) > 0:
+        _log_beta(f"Using cached {media_type} ({video_id}) -> {file_path}")
         return file_path
+
+    endpoint = "/v1/media/audio" if media_type == "audio" else "/v1/media/video"
+    request_url = f"{BETA_API_URL}{endpoint}"
+    params = (
+        {"id": video_id, "format": "mp3", "bitrate": "320", "api_key": BETA_API_KEY}
+        if media_type == "audio"
+        else {"id": video_id, "quality": "720p", "api_key": BETA_API_KEY}
+    )
+    headers = {"X-API-Key": BETA_API_KEY}
+
+    _log_beta(f"Downloading {media_type.upper()} for id={video_id} from {request_url}")
 
     try:
         async with aiohttp.ClientSession() as session:
             async with session.get(
-                f"{API_URL}/download",
-                params={"url": video_id, "type": "audio", "api_key": API_KEY},
-                timeout=aiohttp.ClientTimeout(total=300)
+                request_url,
+                params=params,
+                headers=headers,
+                timeout=aiohttp.ClientTimeout(total=timeout_sec),
             ) as resp:
+                _log_beta(f"HTTP {resp.status} received from Beta API Hub for {video_id} ({media_type})")
                 if resp.status != 200:
+                    err_text = await resp.text()
+                    _log_beta(f"Failed {media_type} ({video_id}): HTTP {resp.status} -> {err_text[:200]}")
                     return None
-                with open(file_path, "wb") as f:
-                    async for chunk in resp.content.iter_chunked(131072):
-                        f.write(chunk)
+
+                content_type = (resp.headers.get("Content-Type") or "").lower()
+                total_bytes = 0
+                if "application/json" in content_type:
+                    payload = await resp.json(content_type=None)
+                    dl_url = (
+                        payload.get("download_url")
+                        or payload.get("url")
+                        or payload.get("audio_url")
+                        or payload.get("video_url")
+                        or payload.get("stream_url")
+                    )
+                    if not dl_url:
+                        _log_beta(f"No download URL in JSON for {video_id}: {str(payload)[:200]}")
+                        return None
+                    _log_beta(f"Fetching stream for {video_id} from {dl_url}")
+                    async with session.get(
+                        dl_url,
+                        headers=headers,
+                        timeout=aiohttp.ClientTimeout(total=timeout_sec),
+                    ) as file_resp:
+                        _log_beta(f"Stream HTTP {file_resp.status} for {video_id} ({media_type})")
+                        if file_resp.status != 200:
+                            _log_beta(f"Stream failed for {video_id}: HTTP {file_resp.status}")
+                            return None
+                        with open(file_path, "wb") as f:
+                            async for chunk in file_resp.content.iter_chunked(131072):
+                                f.write(chunk)
+                                total_bytes += len(chunk)
+                else:
+                    with open(file_path, "wb") as f:
+                        async for chunk in resp.content.iter_chunked(131072):
+                            f.write(chunk)
+                            total_bytes += len(chunk)
+
         if os.path.exists(file_path) and os.path.getsize(file_path) > 0:
+            _log_beta(f"Downloaded {media_type} ({video_id}) [{total_bytes} bytes] from Beta API Hub -> {file_path}")
             return file_path
+
+        _log_beta(f"Empty file received for {video_id} ({media_type})")
         return None
-    except Exception:
+    except Exception as e:
+        _log_beta(f"Error downloading {media_type} ({video_id}) from Beta API Hub: {e}")
         if os.path.exists(file_path):
             try:
                 os.remove(file_path)
             except Exception:
                 pass
         return None
+
+
+async def download_song(link: str) -> str:
+    return await _download_from_beta_api(link=link, media_type="audio", ext="mp3", timeout_sec=300)
 
 
 async def download_video(link: str) -> str:
-    video_id = link.split("v=")[-1].split("&")[0] if "v=" in link else link
-    if not video_id or len(video_id) < 3:
-        return None
-
-    os.makedirs(DOWNLOAD_DIR, exist_ok=True)
-    file_path = os.path.join(DOWNLOAD_DIR, f"{video_id}.mp4")
-    if os.path.exists(file_path) and os.path.getsize(file_path) > 0:
-        return file_path
-
-    try:
-        async with aiohttp.ClientSession() as session:
-            async with session.get(
-                f"{API_URL}/download",
-                params={"url": video_id, "type": "video", "api_key": API_KEY},
-                timeout=aiohttp.ClientTimeout(total=600)
-            ) as resp:
-                if resp.status != 200:
-                    return None
-                with open(file_path, "wb") as f:
-                    async for chunk in resp.content.iter_chunked(131072):
-                        f.write(chunk)
-        if os.path.exists(file_path) and os.path.getsize(file_path) > 0:
-            return file_path
-        return None
-    except Exception:
-        if os.path.exists(file_path):
-            try:
-                os.remove(file_path)
-            except Exception:
-                pass
-        return None
-
-
+    return await _download_from_beta_api(link=link, media_type="video", ext="mp4", timeout_sec=600)
 class YouTubeAPI:
     def __init__(self):
         self.base = "https://www.youtube.com/watch?v="
